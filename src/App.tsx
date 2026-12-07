@@ -7,7 +7,6 @@ import {
   Check,
   CheckCircle2,
   ChevronDown,
-  ChevronRight,
   Clock3,
   ClipboardPaste,
   Download,
@@ -18,14 +17,12 @@ import {
   Layers3,
   LayoutGrid,
   LoaderCircle,
-  MoreHorizontal,
   Pause,
   Play,
   Plus,
   Search,
   Settings2,
   ShieldCheck,
-  SlidersHorizontal,
   Trash2,
   Upload,
   X,
@@ -45,7 +42,8 @@ import type {
   OfflineImport,
 } from '../shared/model';
 import { AnswerEditor } from './AnswerEditor';
-import { expectedAnswers } from '../shared/source-answers';
+import { Button } from './ui';
+import { OfflineReview } from './OfflineReview';
 import { AssetContext, SourceImages, QuestionImage } from './SourceMedia';
 import { correctAnswers, isCorrect, multiple, selection, type Selection } from '../shared/answers';
 import { MAX_KEY_INPUT, MAX_KEYS, parseApiKeys } from '../shared/api-keys';
@@ -56,20 +54,6 @@ type View = 'library' | 'create' | 'settings' | 'deck' | 'study';
 const letters = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'];
 const date = (value: string) =>
   new Intl.DateTimeFormat('vi-VN', { day: 'numeric', month: 'short' }).format(new Date(value));
-function Button({
-  children,
-  variant = 'primary',
-  className = '',
-  ...props
-}: React.ButtonHTMLAttributes<HTMLButtonElement> & {
-  variant?: 'primary' | 'secondary' | 'ghost' | 'danger';
-}) {
-  return (
-    <button {...props} className={`button ${variant} ${className}`}>
-      {children}
-    </button>
-  );
-}
 function Brand({ small = false }: { small?: boolean }) {
   return (
     <div className={`brand ${small ? 'small' : ''}`}>
@@ -79,42 +63,6 @@ function Brand({ small = false }: { small?: boolean }) {
       <span>
         Note<span className="brand-two">2</span>Quiz
       </span>
-    </div>
-  );
-}
-function Illustration() {
-  return (
-    <div className="illustration" aria-hidden="true">
-      <div className="illus-dot dot-one" />
-      <div className="illus-dot dot-two" />
-      <div className="paper paper-back">
-        <div />
-        <div />
-        <div />
-      </div>
-      <div className="paper paper-front">
-        <span className="paper-tag">BÀI ÔN TẬP</span>
-        <div className="paper-heading" />
-        <div className="paper-line" />
-        <div className="paper-answer">
-          <span>A</span>
-          <i />
-        </div>
-        <div className="paper-answer correct">
-          <span>
-            <Check size={13} />
-          </span>
-          <i />
-          <CheckCircle2 size={16} />
-        </div>
-        <div className="paper-answer">
-          <span>C</span>
-          <i />
-        </div>
-      </div>
-      <div className="illus-check">
-        <CheckCheck size={25} />
-      </div>
     </div>
   );
 }
@@ -298,6 +246,7 @@ export default function App() {
             <button
               className={`nav-item ${['library', 'deck', 'study'].includes(view) ? 'active' : ''}`}
               onClick={() => setView('library')}
+              title="Bộ đề của tôi"
             >
               <LayoutGrid size={19} />
               Bộ đề của tôi<span className="nav-count">{state?.decks.length ?? 0}</span>
@@ -305,22 +254,12 @@ export default function App() {
             <button
               className={`nav-item ${view === 'create' ? 'active' : ''}`}
               onClick={() => setView('create')}
+              title="Tạo bộ đề mới"
             >
               <Plus size={19} />
               Tạo bộ đề mới
             </button>
           </nav>
-          <div className="sidebar-tip">
-            <span className="tip-icon">
-              <BookOpen size={20} />
-            </span>
-            <strong>Mỗi ngày một chút.</strong>
-            <p>
-              Ôn lại hôm nay,
-              <br />
-              tự tin hơn ngày mai.
-            </p>
-          </div>
           <div className="sidebar-bottom">
             <button
               className={`nav-item ${view === 'settings' ? 'active' : ''}`}
@@ -343,75 +282,35 @@ export default function App() {
           </div>
         </aside>
         <div className="main-shell">
-          <header className="topbar">
-            <span className="breadcrumb">
-              Góc học tập <ChevronRight size={14} />
-              <strong>
-                {view === 'library'
-                  ? 'Bộ đề của tôi'
-                  : view === 'create'
-                    ? 'Tạo bộ đề'
-                    : view === 'settings'
-                      ? 'Cài đặt AI'
-                      : view === 'study'
-                        ? 'Luyện tập'
-                        : 'Chi tiết bộ đề'}
-              </strong>
-            </span>
-            <span className="topbar-note">
-              <span className="status-dot connected" /> Không gian học tập của bạn
-            </span>
-          </header>
           <main>
             {view === 'library' && (
               <>
                 <div className="page-heading">
                   <div>
-                    <div className="eyebrow">HỌC THEO CÁCH CỦA BẠN</div>
-                    <h1>Hôm nay, mình ôn gì?</h1>
-                    <p>Biến tài liệu thành câu hỏi. Hiểu bài hơn qua mỗi lần luyện tập.</p>
+                    <h1>Bộ đề của tôi</h1>
+                    <p>Chọn bộ đề để ôn tập, hoặc tạo bộ đề từ tài liệu của bạn.</p>
                   </div>
                   <Button onClick={() => setView('create')}>
                     <Plus size={18} />
                     Tạo bộ đề
                   </Button>
                 </div>
-                <section className="hero">
-                  <div className="hero-content">
-                    <span className="pill">
-                      <FileText size={14} />
-                      Từ tài liệu đến bài ôn tập
-                    </span>
-                    <h2>
-                      Tài liệu của bạn.
-                      <br />
-                      Cách ôn tập mới.
-                    </h2>
-                    <p>
-                      Thêm PDF, Word hoặc PowerPoint để tạo
-                      <br className="wide-only" /> bộ câu hỏi và bắt đầu luyện tập.
-                    </p>
-                    <Button onClick={() => setView('create')}>
-                      Tạo từ tài liệu <ArrowRight size={17} />
-                    </Button>
-                    <span className="hero-formats">PDF · DOCX · PPTX · TXT</span>
+                {!!state?.decks.length && (
+                  <div className="stats">
+                    <Stat
+                      icon={<Layers3 size={21} />}
+                      value={state?.decks.length ?? 0}
+                      label="Bộ đề của bạn"
+                    />
+                    <Stat icon={<FileText size={21} />} value={total} label="Câu hỏi đã lưu" />
+                    <Stat
+                      icon={<CheckCircle2 size={21} />}
+                      value={studied}
+                      label="Câu đã luyện tập"
+                    />
+                    <Stat icon={<RotateCcw size={21} />} value={wrong} label="Câu cần ôn lại" />
                   </div>
-                  <Illustration />
-                </section>
-                <div className="stats">
-                  <Stat
-                    icon={<Layers3 size={21} />}
-                    value={state?.decks.length ?? 0}
-                    label="Bộ đề của bạn"
-                  />
-                  <Stat icon={<FileText size={21} />} value={total} label="Câu hỏi đã lưu" />
-                  <Stat
-                    icon={<CheckCircle2 size={21} />}
-                    value={studied}
-                    label="Câu đã luyện tập"
-                  />
-                  <Stat icon={<RotateCcw size={21} />} value={wrong} label="Câu cần ôn lại" />
-                </div>
+                )}
                 {state?.job && state.job.status !== 'done' && (
                   <div className="notice job-inline">
                     <LoaderCircle size={20} className={running ? 'spin' : ''} />
@@ -431,7 +330,7 @@ export default function App() {
                 <section className="library-section">
                   <div className="section-heading">
                     <h2>
-                      Bộ đề của tôi <span className="count-label">{state?.decks.length ?? 0}</span>
+                      Các bộ đề <span className="count-label">{state?.decks.length ?? 0}</span>
                     </h2>
                     <Button
                       variant="ghost"
@@ -450,32 +349,34 @@ export default function App() {
                       Nhập bộ đề
                     </Button>
                   </div>
-                  <div className="library-tools">
-                    <div className="tabs" role="group" aria-label="Lọc bộ đề">
-                      {[
-                        ['all', 'Tất cả'],
-                        ['progress', 'Đang học'],
-                        ['wrong', 'Cần ôn lại'],
-                      ].map(([id, label]) => (
-                        <button
-                          key={id}
-                          className={filter === id ? 'selected' : ''}
-                          onClick={() => setFilter(id)}
-                        >
-                          {label}
-                        </button>
-                      ))}
+                  {!!state?.decks.length && (
+                    <div className="library-tools">
+                      <div className="tabs" role="group" aria-label="Lọc bộ đề">
+                        {[
+                          ['all', 'Tất cả'],
+                          ['progress', 'Đang học'],
+                          ['wrong', 'Cần ôn lại'],
+                        ].map(([id, label]) => (
+                          <button
+                            key={id}
+                            className={filter === id ? 'selected' : ''}
+                            onClick={() => setFilter(id)}
+                          >
+                            {label}
+                          </button>
+                        ))}
+                      </div>
+                      <label className="search">
+                        <Search size={17} />
+                        <input
+                          aria-label="Tìm bộ đề"
+                          placeholder="Tìm bộ đề…"
+                          value={query}
+                          onChange={(e) => setQuery(e.target.value)}
+                        />
+                      </label>
                     </div>
-                    <label className="search">
-                      <Search size={17} />
-                      <input
-                        aria-label="Tìm bộ đề"
-                        placeholder="Tìm bộ đề…"
-                        value={query}
-                        onChange={(e) => setQuery(e.target.value)}
-                      />
-                    </label>
-                  </div>
+                  )}
                   {!state ? (
                     <div className="empty">
                       <LoaderCircle className="spin" />
@@ -489,12 +390,12 @@ export default function App() {
                       <h3>
                         {query || filter !== 'all'
                           ? 'Chưa có bộ đề phù hợp'
-                          : 'Bộ đề đầu tiên đang chờ bạn'}
+                          : 'Thư viện của bạn còn trống'}
                       </h3>
                       <p>
                         {query || filter !== 'all'
                           ? 'Thử từ khóa hoặc bộ lọc khác nhé.'
-                          : 'Thêm tài liệu để bắt đầu, hoặc thử một bài ôn mẫu.'}
+                          : 'Thêm PDF, Word hoặc PowerPoint để có bộ câu hỏi đầu tiên.'}
                       </p>
                       {!query && filter === 'all' && (
                         <div className="button-row">
@@ -590,23 +491,21 @@ export default function App() {
                     </div>
                   )}
                 </section>
-                <div className="page-footer">
-                  <ShieldCheck size={15} />
-                  Luyện tập offline với bộ đề đã lưu. Tạo đề bằng Gemini cần kết nối mạng.
-                </div>
               </>
             )}
-            {view === 'create' && state && (
-              <CreateView
-                state={state}
-                document={document}
-                setDocument={setDocument}
-                setState={setState}
-                busy={busy}
-                task={task}
-                openDeck={openDeck}
-                settings={() => setView('settings')}
-              />
+            {state && (
+              <div hidden={view !== 'create'}>
+                <CreateView
+                  state={state}
+                  document={document}
+                  setDocument={setDocument}
+                  setState={setState}
+                  busy={busy}
+                  task={task}
+                  openDeck={openDeck}
+                  settings={() => setView('settings')}
+                />
+              </div>
             )}
             {view === 'settings' && state && (
               <SettingsView
@@ -760,10 +659,20 @@ function CreateView({
     if (document) setSourceEdit({ index: 0, text: document.units[0]?.text ?? '' });
   };
   return (
-    <div className="narrow-page">
-      <div className="eyebrow">TÀI LIỆU → CÂU HỎI → LUYỆN TẬP</div>
+    <div className={`create-page ${draft && method === 'offline' ? 'has-review' : ''}`}>
       <h1>Tạo bộ đề mới</h1>
-      <p className="page-description">Thêm tài liệu của bạn, phần còn lại để Note2Quiz hỗ trợ.</p>
+      <p className="page-description">Chọn tài liệu, kiểm tra câu hỏi và bắt đầu ôn tập.</p>
+      <ol className="creation-steps" aria-label="Tiến trình tạo đề">
+        <li className={!document ? 'current' : 'done'}>
+          <span>{document ? <Check size={13} /> : 1}</span>Chọn tài liệu
+        </li>
+        <li className={draft ? 'current' : ''}>
+          <span>2</span>Kiểm tra câu hỏi
+        </li>
+        <li>
+          <span>3</span>Bắt đầu ôn
+        </li>
+      </ol>
       {sourceEdit && document && (
         <Modal title="Sửa văn bản đã đọc" onClose={() => setSourceEdit(null)}>
           <p>
@@ -895,10 +804,10 @@ function CreateView({
         </section>
       ) : (
         <>
-          <section className="panel">
-            <div className="step-heading">
-              <span>1</span>
+          <section className={`panel document-panel ${document ? 'is-loaded' : ''}`}>
+            <div className="section-heading">
               <h2>Thêm tài liệu</h2>
+              <span className="muted">PDF · Word · PowerPoint · TXT</span>
             </div>
             <div
               className={`drop-zone ${drag ? 'dragging' : ''} ${document ? 'has-file' : ''}`}
@@ -922,11 +831,13 @@ function CreateView({
                   <span className="upload-icon">
                     <FileText size={28} />
                   </span>
-                  <h3>{document.fileName}</h3>
-                  <p>
-                    Đã đọc được văn bản · {document.units.length} phần ·{' '}
-                    {document.characters.toLocaleString('vi-VN')} ký tự
-                  </p>
+                  <div className="file-summary">
+                    <h3>{document.fileName}</h3>
+                    <p>
+                      Đã đọc · {document.units.length} phần ·{' '}
+                      {document.characters.toLocaleString('vi-VN')} ký tự
+                    </p>
+                  </div>
                   <Button
                     variant="secondary"
                     disabled={!!busy}
@@ -945,7 +856,7 @@ function CreateView({
                   <h3>Kéo thả tài liệu vào đây</h3>
                   <p>PDF, Word, PowerPoint hoặc TXT · Tối đa 40 MB</p>
                   <Button
-                    variant="secondary"
+                    variant="primary"
                     disabled={!!busy}
                     onClick={() =>
                       task('Đang đọc tài liệu…', async () => loaded(await api.chooseDocument()))
@@ -955,7 +866,7 @@ function CreateView({
                     Chọn tài liệu
                   </Button>
                   <span className="small-note">
-                    Đọc chữ và ảnh trong PDF/Word/PowerPoint bằng OCR Việt/Anh/Nhật trên máy.
+                    Đọc cả tài liệu scan bằng OCR trên máy. Nhập đề có sẵn không cần API key.
                   </span>
                 </>
               )}
@@ -981,41 +892,52 @@ function CreateView({
               </details>
             )}
             {!!document?.warnings.length && (
-              <div className="notice warning">
-                <FileText size={18} />
-                <div>
-                  {document.warnings.map((w, i) => (
-                    <p key={i}>{w}</p>
-                  ))}
+              <details className="document-notes">
+                <summary>
+                  {document.warnings.length} lưu ý về tài liệu <ChevronDown size={14} />
+                </summary>
+                <div className="notice warning">
+                  <FileText size={18} />
+                  <div>
+                    {document.warnings.map((w, i) => (
+                      <p key={i}>{w}</p>
+                    ))}
+                  </div>
                 </div>
-              </div>
+              </details>
             )}
           </section>
-          <section className="panel">
-            <div className="step-heading">
-              <span>2</span>
-              <h2>Thiết lập bộ đề</h2>
+          <section className={`panel import-settings ${!document ? 'awaiting-file' : ''}`}>
+            <div className="import-settings-grid">
+              <label className="field">
+                Tên bộ đề
+                <input
+                  id="deck-title-input"
+                  maxLength={160}
+                  placeholder="Ví dụ: Sinh học — Chương 1"
+                  value={title}
+                  onChange={(e) => setTitle(e.target.value)}
+                />
+              </label>
+              <label className="field">
+                Cách tạo bộ đề
+                <select
+                  aria-label="Cách tạo bộ đề"
+                  value={method}
+                  onChange={(e) => {
+                    const next = e.target.value as typeof method;
+                    setMethod(next);
+                    if (next === 'offline' && document && !draft)
+                      void task('Đang đọc câu hỏi…', async () =>
+                        setDraft(await api.extractOffline(document.id)),
+                      );
+                  }}
+                >
+                  <option value="offline">Nhập đề có sẵn · Không cần key</option>
+                  <option value="ai">Tạo với Gemini · Cần API key</option>
+                </select>
+              </label>
             </div>
-            <label className="field">
-              Tên bộ đề
-              <input
-                maxLength={160}
-                placeholder="Ví dụ: Sinh học — Chương 1"
-                value={title}
-                onChange={(e) => setTitle(e.target.value)}
-              />
-            </label>
-            <label className="field">
-              Cách tạo bộ đề
-              <select
-                aria-label="Cách tạo bộ đề"
-                value={method}
-                onChange={(e) => setMethod(e.target.value as typeof method)}
-              >
-                <option value="offline">Không cần key — chuyển đề trắc nghiệm có sẵn</option>
-                <option value="ai">Dùng Gemini — tạo hoặc trích câu hỏi bằng AI</option>
-              </select>
-            </label>
             {method === 'ai' && (
               <div ref={aiSettingsRef} tabIndex={-1}>
                 <div className="form-grid">
@@ -1053,34 +975,38 @@ function CreateView({
               </div>
             )}
           </section>
-          <div className="privacy-line">
-            <ShieldCheck size={18} />
-            <p>
-              {method === 'offline'
-                ? 'Đọc đề có sẵn trên máy, không cần key. Nhận 2–8 lựa chọn bằng chữ hoặc số và đáp án gốc. Bố cục chưa nhận được sẽ có thông báo và lựa chọn dùng AI.'
-                : 'Nội dung văn bản sẽ được gửi trực tiếp đến Google bằng API key của bạn. Bộ đề được lưu trên máy.'}
-            </p>
-          </div>
+          {method === 'ai' && (
+            <div className="privacy-line">
+              <ShieldCheck size={18} />
+              <p>
+                Nội dung văn bản sẽ được gửi trực tiếp đến Google bằng API key của bạn. Bộ đề được
+                lưu trên máy.
+              </p>
+            </div>
+          )}
           {method === 'offline' ? (
             <>
-              <div className="create-footer">
-                <span>
-                  <ShieldCheck size={16} />
-                  Không cần API key · OCR offline
-                </span>
-                <Button
-                  disabled={!!busy || !document || !title.trim()}
-                  onClick={() =>
-                    task('Đang chuyển đề có sẵn…', async () =>
-                      setDraft(await api.extractOffline(document!.id)),
-                    )
-                  }
-                >
-                  Đọc câu hỏi có sẵn <ArrowRight size={17} />
-                </Button>
-              </div>
+              {!draft && document && (
+                <div className="create-footer">
+                  <span>
+                    <ShieldCheck size={16} />
+                    Không cần API key · OCR offline
+                  </span>
+                  <Button
+                    disabled={!!busy || !document || !title.trim()}
+                    onClick={() =>
+                      task('Đang chuyển đề có sẵn…', async () =>
+                        setDraft(await api.extractOffline(document!.id)),
+                      )
+                    }
+                  >
+                    Đọc câu hỏi có sẵn <ArrowRight size={17} />
+                  </Button>
+                </div>
+              )}
               {draft && (
                 <OfflineReview
+                  title={title}
                   draft={draft}
                   setDraft={setDraft}
                   busy={busy}
@@ -1110,6 +1036,9 @@ function CreateView({
                         questions,
                       });
                       setState(result.state);
+                      setDraft(null);
+                      setDocument(null);
+                      setTitle('');
                       openDeck(result.deckId);
                     })
                   }
@@ -1164,353 +1093,6 @@ function CreateView({
     </div>
   );
 }
-function OfflineReview({
-  draft,
-  setDraft,
-  busy,
-  onSave,
-  onUseAI,
-  onEditSource,
-}: {
-  draft: OfflineImport;
-  setDraft: (draft: OfflineImport) => void;
-  busy: string;
-  onSave: (questions: Question[]) => Promise<unknown>;
-  onUseAI: () => void;
-  onEditSource: () => void;
-}) {
-  const [confirmed, setConfirmed] = useState(false);
-  const [framesChecked, setFramesChecked] = useState(false);
-  const resultRef = useRef<HTMLElement>(null);
-  const firstId = draft.questions[0]?.id;
-  useEffect(() => {
-    setConfirmed(false);
-    setFramesChecked(false);
-    resultRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    resultRef.current?.focus({ preventScroll: true });
-  }, [firstId]);
-  const missing = draft.questions.filter(
-    (q) =>
-      q.answerIndex === null ||
-      (!!expectedAnswers(q.text) && correctAnswers(q).length !== expectedAnswers(q.text)),
-  ).length;
-  const invalid = draft.questions.some((q) => !q.text.trim() || q.options.some((o) => !o.trim()));
-  const empty = !draft.questions.length;
-  const partial =
-    draft.report.skipped.length > 0 ||
-    !!draft.report.unresolvedFrames?.length ||
-    (draft.report.expected !== null && draft.questions.length < draft.report.expected);
-  const change = (index: number, patch: Partial<OfflineQuestion>) => {
-    setConfirmed(false);
-    setDraft({
-      ...draft,
-      questions: draft.questions.map((q, i) => (i === index ? { ...q, ...patch } : q)),
-    });
-  };
-  return (
-    <section
-      ref={resultRef}
-      tabIndex={-1}
-      className="panel offline-review"
-      aria-label="Kết quả đọc đề"
-    >
-      <div className="section-heading">
-        <h2>
-          {empty
-            ? 'Đã đọc tài liệu, chưa tách được câu hỏi'
-            : partial
-              ? 'Đã nhận một phần đề'
-              : `Đã nhận ${draft.questions.length} câu hỏi`}
-        </h2>
-        {!empty && (
-          <span className="count-label">
-            {missing ? `${missing} câu cần chọn đáp án` : 'Có đủ đáp án gốc'}
-          </span>
-        )}
-      </div>
-      <div
-        className={`notice ${empty || partial || missing || draft.report.duplicateOptions.length ? 'warning' : 'success'}`}
-        role="status"
-      >
-        <FileText size={18} />
-        <div>
-          {draft.warnings.slice(1).map((warning, i) => (
-            <p key={i}>{warning}</p>
-          ))}
-          <p>
-            {empty
-              ? 'Bố cục này chưa được bộ đọc trên máy nhận diện. Bạn không cần sửa đề về một mẫu cố định: hãy thử AI để phân tích văn bản.'
-              : `Đã lấy ${draft.questions.length} câu và ${draft.questions.length - missing} đáp án từ tài liệu. Kiểm tra bên dưới rồi lưu để bắt đầu ôn.`}
-          </p>
-          {!!missing && (
-            <p>
-              Không tìm thấy hoặc đáp án không thống nhất: app để trống, không tự đoán. Chọn đáp án
-              sau khi đối chiếu bản gốc.
-            </p>
-          )}
-          {(empty || partial) && (
-            <div className="button-row import-actions">
-              <Button variant="secondary" onClick={onUseAI}>
-                Thử nhận dạng bằng AI <ArrowRight size={16} />
-              </Button>
-              <Button variant="secondary" onClick={onEditSource}>
-                <Pencil size={16} />
-                Sửa chữ và đọc lại offline
-              </Button>
-              <Button
-                variant="ghost"
-                onClick={() => {
-                  const preview = window.document.getElementById(
-                    'document-text',
-                  ) as HTMLDetailsElement | null;
-                  if (preview) {
-                    preview.open = true;
-                    preview.scrollIntoView({ behavior: 'smooth', block: 'center' });
-                    preview.querySelector('summary')?.focus();
-                  }
-                }}
-              >
-                Xem văn bản đã đọc
-              </Button>
-            </div>
-          )}
-          {(empty || partial) && (
-            <p>
-              Chọn AI sẽ mở thiết lập để bạn xem trước. Chỉ khi bấm “Tạo câu hỏi”, văn bản mới được
-              gửi đến Google bằng key của bạn.
-            </p>
-          )}
-        </div>
-      </div>
-      {!!draft.report.skipped.length && (
-        <details className="source-preview">
-          <summary>Các câu chưa nhập được ({draft.report.skipped.length})</summary>
-          <ul>
-            {draft.report.skipped.map((s, i) => (
-              <li key={i}>
-                Câu {s.number}: {s.reason}
-              </li>
-            ))}
-          </ul>
-        </details>
-      )}
-      {!!draft.report.unresolvedFrames?.length && (
-        <details className="unresolved-frames">
-          <summary>Khung cần xem lại ({draft.report.unresolvedFrames.length})</summary>
-          <p>
-            Kiểm tra các ảnh này. Bạn có thể nhập tay câu chưa đọc được hoặc bỏ qua ảnh ngoài đề.
-          </p>
-          {draft.report.unresolvedFrames.map((frame) => (
-            <details key={frame.id} className="question-preview">
-              <summary>
-                {frame.label} · {frame.reason}
-              </summary>
-              <SourceImages ids={frame.assetIds} />
-              <pre className="frame-ocr">{frame.text || 'Chưa nhận được chữ.'}</pre>
-              <div className="button-row">
-                <Button
-                  variant="secondary"
-                  disabled={!!busy}
-                  onClick={() => {
-                    setConfirmed(false);
-                    setFramesChecked(false);
-                    setDraft({
-                      ...draft,
-                      questions: [
-                        ...draft.questions,
-                        {
-                          id: crypto.randomUUID(),
-                          text: 'Xem ảnh câu hỏi gốc.',
-                          options: ['', '', '', ''],
-                          answerIndex: null,
-                          explanation: '',
-                          sourceLabel: frame.label,
-                          sourceQuote: frame.text.slice(0, 8000),
-                          needsReview: true,
-                          sourceAssetIds: frame.assetIds,
-                          showSourceImage: true,
-                          importWarnings: [
-                            'Câu thêm từ khung chưa nhận được; cần nhập lựa chọn và đối chiếu đáp án.',
-                          ],
-                        },
-                      ],
-                      report: {
-                        ...draft.report,
-                        unresolvedFrames: draft.report.unresolvedFrames!.filter(
-                          (f) => f.id !== frame.id,
-                        ),
-                      },
-                    });
-                  }}
-                >
-                  Thêm khung này thành câu hỏi
-                </Button>
-                <Button
-                  variant="ghost"
-                  onClick={() => {
-                    setConfirmed(false);
-                    setDraft({
-                      ...draft,
-                      report: {
-                        ...draft.report,
-                        unresolvedFrames: draft.report.unresolvedFrames!.filter(
-                          (f) => f.id !== frame.id,
-                        ),
-                      },
-                    });
-                  }}
-                >
-                  Bỏ qua khung ngoài đề
-                </Button>
-              </div>
-            </details>
-          ))}
-        </details>
-      )}
-      {!!draft.report.unresolvedFrames?.length && (
-        <label className="checkbox-label">
-          <input
-            type="checkbox"
-            checked={framesChecked}
-            onChange={(e) => setFramesChecked(e.target.checked)}
-          />
-          Tôi đã xem các khung chưa nhận và xác nhận bỏ qua chúng
-        </label>
-      )}
-      {!empty && <h3>Kiểm tra đề trước khi lưu</h3>}
-      {draft.questions.map((q, index) => (
-        <details
-          key={q.id}
-          className="question-preview"
-          open={q.answerIndex === null ? true : undefined}
-        >
-          <summary>
-            <span className="question-number">{index + 1}</span>
-            <span>
-              {q.text}
-              {q.answerIndex === null && <small className="review-tag">Chưa có đáp án đúng</small>}
-              {!!q.importWarnings?.length && (
-                <small className="review-tag">Cần kiểm tra cách đọc / ghép câu</small>
-              )}
-              {new Set(q.options.map((o) => o.trim())).size !== q.options.length && (
-                <small className="review-tag">Bản gốc có lựa chọn trùng</small>
-              )}
-            </span>
-            <ChevronDown size={16} />
-          </summary>
-          <div className="question-preview-body">
-            <div className={q.sourceAssetIds?.length ? 'review-grid' : ''}>
-              {!!q.sourceAssetIds?.length && (
-                <aside className="review-original">
-                  <strong>Ảnh gốc · đối chiếu câu và đáp án</strong>
-                  <SourceImages ids={q.sourceAssetIds} />
-                </aside>
-              )}
-              <div className="review-fields">
-                {!!q.importWarnings?.length && (
-                  <div className="notice warning">{q.importWarnings.join(' ')}</div>
-                )}
-                {!!q.context && (
-                  <label className="field">
-                    Hướng dẫn / ngữ cảnh
-                    <textarea
-                      maxLength={2000}
-                      rows={3}
-                      value={q.context}
-                      onChange={(e) => change(index, { context: e.target.value })}
-                    />
-                  </label>
-                )}
-                <label className="field">
-                  Nội dung câu {index + 1}
-                  <textarea
-                    maxLength={5000}
-                    value={q.text}
-                    rows={2}
-                    onChange={(e) => change(index, { text: e.target.value })}
-                  />
-                </label>
-                {q.options.map((option, i) => (
-                  <label className="field" key={i}>
-                    Lựa chọn {letters[i]}
-                    <input
-                      maxLength={2000}
-                      value={option}
-                      onChange={(e) =>
-                        change(index, {
-                          options: q.options.map((o, j) => (j === i ? e.target.value : o)),
-                        })
-                      }
-                    />
-                  </label>
-                ))}
-                <AnswerEditor
-                  question={q}
-                  label={`Đáp án đúng câu ${index + 1}`}
-                  disabled={!!busy}
-                  onChange={(patch) => change(index, patch)}
-                />
-                <Source question={{ ...q, answerIndex: q.answerIndex ?? 0 }} />
-                <Button
-                  variant="ghost"
-                  onClick={() => {
-                    setConfirmed(false);
-                    setDraft({
-                      ...draft,
-                      questions: draft.questions.filter((_, i) => i !== index),
-                    });
-                  }}
-                >
-                  <Trash2 size={15} />
-                  Bỏ câu này
-                </Button>
-              </div>
-            </div>
-          </div>
-        </details>
-      ))}
-      {!!draft.questions.length && (
-        <>
-          <label className="checkbox-label">
-            <input
-              type="checkbox"
-              checked={confirmed}
-              onChange={(e) => setConfirmed(e.target.checked)}
-            />
-            Tôi đã đối chiếu câu hỏi và đáp án với tài liệu gốc
-          </label>
-          <Button
-            disabled={
-              !!busy ||
-              !!missing ||
-              invalid ||
-              !confirmed ||
-              (!!draft.report.unresolvedFrames?.length && !framesChecked)
-            }
-            onClick={() =>
-              void onSave(
-                draft.questions.map((q) => ({
-                  ...q,
-                  answerIndex: q.answerIndex!,
-                  needsReview: false,
-                })),
-              )
-            }
-          >
-            <Check size={16} />
-            Lưu bộ đề đã kiểm tra
-          </Button>
-          {(missing > 0 || invalid) && (
-            <p className="field-help">
-              {missing ? `Cần chọn đáp án cho ${missing} câu trước khi lưu. ` : ''}
-              {invalid ? 'Điền đầy đủ nội dung câu hỏi và các lựa chọn.' : ''}
-            </p>
-          )}
-        </>
-      )}
-    </section>
-  );
-}
 function SettingsView({
   state,
   setState,
@@ -1525,7 +1107,6 @@ function SettingsView({
   const parsed = parseApiKeys(text);
   return (
     <div className="narrow-page">
-      <div className="eyebrow">AI CỦA BẠN, KEY CỦA BẠN</div>
       <h1>Cài đặt AI</h1>
       <p className="page-description">Kết nối Gemini bằng API key từ Google AI Studio.</p>
       <section className="panel">
@@ -1847,13 +1428,13 @@ function DeckView({
           </span>
         </button>
       </div>
-      {!deck.isDemo && (
+      {deck.questions.some((q) => q.needsReview) && (
         <div className="notice warning">
           <ShieldCheck size={19} />
           <div>
             <strong>Kiểm tra trước khi học</strong>
             <p>
-              Đáp án do AI đề xuất có thể sai. Đối chiếu trích đoạn nguồn và chỉnh sửa khi cần.
+              Đối chiếu câu hỏi và đáp án với tài liệu gốc; có thể chỉnh sửa bên dưới.
               {deck.questions.some((q) => q.needsReview) &&
                 ` Có ${deck.questions.filter((q) => q.needsReview).length} câu cần kiểm tra nguồn.`}
             </p>

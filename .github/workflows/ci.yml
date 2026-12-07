@@ -17,6 +17,16 @@ jobs:
       - run: npm run dist
       - run: npx electron-builder --win portable --x64 --publish never
       - run: npm run test:portable
+      - name: Test packaged application
+        shell: pwsh
+        run: |
+          $env:NOTE2QUIZ_EXECUTABLE = Join-Path $env:GITHUB_WORKSPACE 'release/win-unpacked/Note2Quiz.exe'
+          npx tsx scripts/smoke.ts
+          if ($LASTEXITCODE -ne 0) { throw 'Packaged desktop check failed' }
+          npx tsx scripts/image-smoke.ts
+          if ($LASTEXITCODE -ne 0) { throw 'Packaged image check failed' }
+          npx tsx scripts/ui-smoke.ts
+          if ($LASTEXITCODE -ne 0) { throw 'Packaged UI check failed' }
       - uses: actions/upload-artifact@v4
         with:
           name: Note2Quiz-Windows

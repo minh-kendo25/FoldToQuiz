@@ -32,7 +32,7 @@ async function launch(data = profile) {
   });
   page = await app.firstWindow();
   page.on('pageerror', (e) => errors.push(e.message));
-  await expect(page.getByRole('heading', { name: 'Hôm nay, mình ôn gì?' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Bộ đề của tôi' })).toBeVisible();
 }
 async function choose(file: string) {
   await app.evaluate(({ dialog }, p) => {
@@ -89,11 +89,9 @@ try {
   await page.getByRole('button', { name: 'Tạo bộ đề mới', exact: true }).click();
   await choose(input);
   await page.getByRole('button', { name: 'Chọn tài liệu', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'Đã nhận một phần đề', exact: true })).toBeVisible(
-    { timeout: 30000 },
-  );
-  const review = page.locator('.offline-review > details.question-preview').first();
-  await review.locator(':scope > summary').click();
+  await expect(page.getByRole('heading', { name: 'Đã nhận 1 câu hỏi', exact: true })).toBeVisible({
+    timeout: 30000,
+  });
   await expect(
     page.getByRole('checkbox', { name: 'Đáp án đúng câu 1 A', exact: true }),
   ).toBeChecked();
@@ -113,12 +111,14 @@ try {
   await page
     .getByRole('checkbox', { name: 'Tôi đã đối chiếu câu hỏi và đáp án với tài liệu gốc' })
     .check();
-  await expect(page.getByRole('button', { name: 'Lưu bộ đề đã kiểm tra' })).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Lưu bộ đề' })).toBeDisabled();
+  await page.getByRole('button', { name: /Khung cần xem lại/ }).click();
   await page
     .getByRole('checkbox', { name: 'Tôi đã xem các khung chưa nhận và xác nhận bỏ qua chúng' })
     .check();
+  await page.getByRole('button', { name: /^Tất cả/ }).click();
   await page.screenshot({ path: path.join(profile, 'review.png'), fullPage: true });
-  await page.getByRole('button', { name: 'Lưu bộ đề đã kiểm tra' }).click();
+  await page.getByRole('button', { name: 'Lưu bộ đề' }).click();
   await expect(page.getByRole('heading', { name: 'image-multi', exact: true })).toBeVisible();
   assert.equal((await state()).keys.length, 0);
   await start(/Luyện tập Biết đúng/);

@@ -45,8 +45,9 @@ function AssetImage({ asset }: { asset: SourceAsset }) {
   }, [zoom]);
   return (
     <figure className="source-image" ref={ref}>
+      <figcaption>{asset.kind === 'question' ? 'Ảnh câu hỏi' : 'Đáp án trong tài liệu'}</figcaption>
       {src === undefined ? (
-        <span className="muted">Ảnh gốc · mở để tải ảnh đối chiếu</span>
+        <span className="muted">Đang tải ảnh gốc…</span>
       ) : src === null ? (
         <span className="text-amber">
           Không tìm thấy ảnh nguồn. Hãy nhập lại tài liệu để đối chiếu.

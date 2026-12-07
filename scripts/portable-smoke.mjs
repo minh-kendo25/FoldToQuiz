@@ -101,7 +101,7 @@ try {
     await delay(250);
   }
   if (!page) throw new Error('Application window missing');
-  await expect(page.getByRole('heading', { name: 'Hôm nay, mình ôn gì?' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Bộ đề của tôi' })).toBeVisible();
   console.log(`Portable opened normally in ${Date.now() - started} ms.`);
   const location = fileURLToPath(page.url());
   const marker = path.sep + 'resources' + path.sep + 'app.asar' + path.sep;
@@ -118,7 +118,7 @@ try {
   await waitExit(second, 120000);
   await access(pdfModule);
   await access(ocrData);
-  await expect(page.getByRole('heading', { name: 'Hôm nay, mình ôn gì?' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Bộ đề của tôi' })).toBeVisible();
   const pdf = await PDFDocument.create();
   const font = await pdf.embedFont(StandardFonts.Helvetica);
   pdf.addPage().drawText('PDF works after opening portable twice.', { x: 50, y: 700, font });
