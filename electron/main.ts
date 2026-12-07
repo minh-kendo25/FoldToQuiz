@@ -18,6 +18,7 @@ import { parseDocument } from './parsers.js';
 import { allocateChunks, demoDeck, splitSources, validateGenerated } from './quiz.js';
 import { MAX_KEY_INPUT, prepareKeyImport } from '../shared/api-keys.js';
 import { extractOffline } from './offline-quiz.js';
+import { MediaStore } from './media.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 // An explicit data directory also allows packaged desktop tests to stay isolated.
@@ -26,6 +27,7 @@ const profile =
 if (profile) app.setPath('userData', path.resolve(profile));
 let window: BrowserWindow;
 let store: Store;
+let media: MediaStore;
 let gemini: Gemini;
 let controller: AbortController | null = null;
 let activeRun: Promise<void> | null = null;
@@ -39,6 +41,7 @@ async function readDocument(file: string) {
   try {
     const doc = await parseDocument(file, {
       signal: documentController.signal,
+      onAsset: (asset, data) => media.put(asset, data),
       onProgress: (message) => {
         if (!window.isDestroyed()) window.webContents.send('document:progress', message);
       },
@@ -175,6 +178,17 @@ function register() {
     });
   }
   handle('state', () => store.state());
+  handle('asset:get', async (input) => {
+    const id = z
+      .string()
+      .regex(/^[a-f0-9]{64}$/)
+      .parse(input);
+    const known =
+      store.data.decks.some((d) => d.assets?.[id]) ||
+      [...documents.values()].some((d) => d.assets?.[id]) ||
+      !!store.data.job?.document.assets?.[id];
+    return known ? media.get(id) : null;
+  });
   handle('settings:ai-studio', () => shell.openExternal('https://aistudio.google.com/apikey'));
   handle('keys:paste', async () => {
     const text = await clipboard.readText();
@@ -218,7 +232,10 @@ function register() {
           }
         : u,
     );
-    const characters = units.reduce((n, u) => n + u.text.length, 0);
+    const characters = units.reduce(
+      (n, u) => n + u.text.length + (u.frame?.caption.length ?? 0),
+      0,
+    );
     if (characters > 600000) throw new Error('Văn bản tối đa 600.000 ký tự.');
     const updated = { ...doc, units, characters };
     documents.set(doc.id, updated);
@@ -245,6 +262,11 @@ function register() {
       createdAt: new Date().toISOString(),
       fileName: doc.fileName,
       questions: value.questions,
+      assets: Object.fromEntries(
+        [...new Set(value.questions.flatMap((q) => q.sourceAssetIds ?? []))]
+          .filter((id) => doc.assets?.[id])
+          .map((id) => [id, doc.assets![id]]),
+      ),
       results: {},
       session: null,
     });
@@ -305,7 +327,15 @@ function register() {
     const document = documents.get(value.documentId);
     if (!document) throw new Error('Chọn lại tài liệu để bắt đầu.');
     if (!store.data.keys.length) throw new Error('Thêm API key trong Cài đặt trước.');
-    const allocation = allocateChunks(splitSources(document.units), value.options.count);
+    const allocation = allocateChunks(
+      splitSources(
+        document.units.map((u) => ({
+          ...u,
+          text: [u.text, u.frame?.caption].filter(Boolean).join('\n'),
+        })),
+      ),
+      value.options.count,
+    );
     store.data.job = {
       id: randomUUID(),
       document,
@@ -363,7 +393,12 @@ function register() {
       JSON.stringify(
         {
           format: 'note2quiz',
-          version: 1,
+          version: 2,
+          media: Object.fromEntries(
+            await Promise.all(
+              Object.keys(deck.assets ?? {}).map(async (id) => [id, await media.get(id)]),
+            ),
+          ),
           deck: { ...deck, results: {}, session: null, isDemo: false },
         },
         null,
@@ -380,12 +415,12 @@ function register() {
       filters: [{ name: 'Bộ đề Note2Quiz', extensions: ['json'] }],
     });
     if (result.canceled) return null;
-    if ((await stat(result.filePaths[0])).size > 15 * 1024 * 1024)
-      throw new Error('Bộ đề nhập tối đa 15 MB.');
+    if ((await stat(result.filePaths[0])).size > 60 * 1024 * 1024)
+      throw new Error('Bộ đề nhập tối đa 60 MB, gồm ảnh nguồn.');
     let deck;
     try {
       const raw = JSON.parse(await readFile(result.filePaths[0], 'utf8'));
-      if (raw.format !== 'note2quiz' || raw.version !== 1) throw new Error();
+      if (raw.format !== 'note2quiz' || ![1, 2].includes(raw.version)) throw new Error();
       deck = deckSchema.parse({
         ...raw.deck,
         id: randomUUID(),
@@ -394,6 +429,11 @@ function register() {
         session: null,
         isDemo: false,
       });
+      for (const asset of Object.values(deck.assets ?? {})) {
+        if (typeof raw.media?.[asset.id] !== 'string')
+          throw new Error('Thiếu ảnh nguồn trong bộ đề.');
+        await media.import(asset, raw.media[asset.id]);
+      }
     } catch {
       throw new Error('File không phải bộ đề Note2Quiz hợp lệ.');
     }
@@ -417,6 +457,15 @@ app.whenReady().then(async () => {
     app.setName('Note2Quiz');
     store = new Store(app.getPath('userData'));
     await store.load();
+    media = new MediaStore(app.getPath('userData'));
+    await media
+      .prune(
+        new Set([
+          ...store.data.decks.flatMap((d) => Object.keys(d.assets ?? {})),
+          ...Object.keys(store.data.job?.document.assets ?? {}),
+        ]),
+      )
+      .catch(() => {});
     gemini = new Gemini(
       () => store.data.keys,
       decryptKey,

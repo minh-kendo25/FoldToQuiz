@@ -7,6 +7,14 @@ export const questionSchema = z
     context: z.string().max(2000).optional(),
     options: z.array(z.string().trim().min(1).max(2000)).min(2).max(8),
     answerIndex: z.number().int().min(0).max(7),
+    answerIndexes: z.array(z.number().int().min(0).max(7)).min(1).max(8).optional(),
+    selectionMode: z.enum(['single', 'multiple']).optional(),
+    proposedAnswerIndexes: z.array(z.number().int().min(0).max(7)).min(1).max(8).optional(),
+    showSourceImage: z.boolean().optional(),
+    sourceAssetIds: z
+      .array(z.string().regex(/^[a-f0-9]{64}$/))
+      .max(12)
+      .optional(),
     explanation: z.string().max(8000),
     sourceLabel: z.string().max(200),
     sourceQuote: z.string().max(8000),
@@ -20,10 +28,24 @@ export const questionSchema = z
       })
       .optional(),
   })
-  .refine((q) => q.answerIndex < q.options.length, {
-    message: 'Đáp án nằm ngoài số lựa chọn của câu hỏi.',
-    path: ['answerIndex'],
-  });
+  .refine(
+    (q) =>
+      q.answerIndex < q.options.length &&
+      (!q.answerIndexes ||
+        (q.answerIndexes[0] === q.answerIndex &&
+          new Set(q.answerIndexes).size === q.answerIndexes.length &&
+          q.answerIndexes.every((i) => i < q.options.length))),
+    {
+      message: 'Đáp án nằm ngoài số lựa chọn của câu hỏi.',
+      path: ['answerIndex'],
+    },
+  )
+  .refine(
+    (q) =>
+      !(q.selectionMode === 'single' && (q.answerIndexes?.length ?? 0) > 1) &&
+      (!q.proposedAnswerIndexes || q.proposedAnswerIndexes.every((i) => i < q.options.length)),
+    { message: 'Kiểu câu hoặc đáp án gợi ý không khớp lựa chọn.' },
+  );
 export type Question = z.infer<typeof questionSchema>;
 export type OfflineQuestion = Omit<Question, 'answerIndex'> & { answerIndex: number | null };
 export type OfflineImport = {
@@ -34,33 +56,68 @@ export type OfflineImport = {
     skipped: { number: string; reason: string }[];
     expected: number | null;
     duplicateOptions: string[];
+    unresolvedFrames?: {
+      id: string;
+      label: string;
+      assetIds: string[];
+      text: string;
+      reason: string;
+    }[];
+    joinedFrames?: number;
   };
 };
 export const sessionSchema = z.object({
   mode: z.enum(['practice', 'exam', 'wrong']),
   questionIds: z.array(z.string()).max(500),
-  answers: z.record(z.string(), z.number().int().min(0).max(7)),
+  answers: z.record(
+    z.string(),
+    z.union([
+      z.number().int().min(0).max(7),
+      z.array(z.number().int().min(0).max(7)).min(1).max(8),
+    ]),
+  ),
+  drafts: z.record(z.string(), z.array(z.number().int().min(0).max(7)).max(8)).optional(),
   index: z.number().int().min(0),
   submitted: z.boolean(),
 });
 export type StudySession = z.infer<typeof sessionSchema>;
-export const deckSchema = z.object({
-  id: z.string().min(1).max(100),
-  title: z.string().trim().min(1).max(160),
-  createdAt: z.string(),
-  fileName: z.string().max(255),
-  questions: z.array(questionSchema).min(1).max(500),
-  results: z.record(
-    z.string(),
-    z.object({
-      correct: z.boolean(),
-      attempts: z.number().int().min(1),
-      lastAnswer: z.number().int().min(-1).max(7),
-    }),
-  ),
-  session: sessionSchema.nullable(),
-  isDemo: z.boolean().default(false),
-});
+export const deckSchema = z
+  .object({
+    id: z.string().min(1).max(100),
+    title: z.string().trim().min(1).max(160),
+    createdAt: z.string(),
+    fileName: z.string().max(255),
+    questions: z.array(questionSchema).min(1).max(500),
+    assets: z
+      .record(
+        z.string().regex(/^[a-f0-9]{64}$/),
+        z.object({
+          id: z.string().regex(/^[a-f0-9]{64}$/),
+          width: z.number().int().min(1).max(4096),
+          height: z.number().int().min(1).max(4096),
+          kind: z.enum(['question', 'evidence']),
+          label: z.string().max(200),
+        }),
+      )
+      .optional(),
+    results: z.record(
+      z.string(),
+      z.object({
+        correct: z.boolean(),
+        attempts: z.number().int().min(1),
+        lastAnswer: z.number().int().min(-1).max(7),
+        lastAnswers: z.array(z.number().int().min(0).max(7)).max(8).optional(),
+      }),
+    ),
+    session: sessionSchema.nullable(),
+    isDemo: z.boolean().default(false),
+  })
+  .refine(
+    (d) =>
+      Object.entries(d.assets ?? {}).every(([id, meta]) => id === meta.id) &&
+      d.questions.every((q) => (q.sourceAssetIds ?? []).every((id) => !!d.assets?.[id])),
+    { message: 'Thiếu hoặc sai tham chiếu ảnh nguồn.' },
+  );
 export type Deck = z.infer<typeof deckSchema>;
 export const settingsSchema = z.object({
   model: z
@@ -78,13 +135,30 @@ export type KeyInfo = {
   until?: number;
   message?: string;
 };
-export type SourceUnit = { label: string; text: string; confidence?: number };
+export type SourceAsset = {
+  id: string;
+  width: number;
+  height: number;
+  kind: 'question' | 'evidence';
+  label: string;
+};
+export type SourceFrame = {
+  id: string;
+  label: string;
+  assetIds: string[];
+  caption: string;
+  captionLabel: string;
+  joined?: boolean;
+  warnings: string[];
+};
+export type SourceUnit = { label: string; text: string; confidence?: number; frame?: SourceFrame };
 export type DocumentData = {
   id: string;
   fileName: string;
   units: SourceUnit[];
   characters: number;
   warnings: string[];
+  assets?: Record<string, SourceAsset>;
 };
 export const generationOptionsSchema = z.object({
   title: z.string().trim().min(1).max(160),
@@ -108,6 +182,7 @@ export type Job = {
 export type AppState = { decks: Deck[]; settings: Settings; keys: KeyInfo[]; job: Job | null };
 export type Progress = { jobId: string; completed: number; total: number; message: string };
 export interface DesktopAPI {
+  asset(id: string): Promise<string | null>;
   openAiStudio(): Promise<void>;
   pasteApiKeys(): Promise<string>;
   state(): Promise<AppState>;

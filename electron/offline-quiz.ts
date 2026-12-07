@@ -1,5 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { DocumentData, OfflineImport, OfflineQuestion } from '../shared/model.js';
+import { parseAnswerSymbols, expectedAnswers } from '../shared/source-answers.js';
+import { correctAnswers } from '../shared/answers.js';
 
 // Parse structure and original answers only. Never infer correctness from option content.
 const ascii = (text: string) =>
@@ -9,11 +11,11 @@ const explicit =
 const bare = /^\s*(\d{1,4})\s*[.)]\s*(\S.*)$/u;
 const section = /^\s*(?:phần|part|section|dạng|問題)\s*(?:\d+|[IVX]+)\b/iu;
 const tableHeading =
-  /^\s*(?:解答(?:一覧)?|答え(?:一覧)?|answer\s*key|answers\s*$|(?:bảng\s+)?(?:tổng\s+hợp\s+)?đáp\s*án)(?:\s|[(:：—–-]|$)/iu;
+  /^\s*(?:解答(?:一覧)?|答え一覧|answer\s*key|answers|(?:bảng\s+)?(?:tổng\s+hợp\s+)?đáp\s*án)(?:\s+tham\s+khảo)?\s*[:：]?\s*(?:[（(].*[）)]|[—–-]\s*\d+\s*(?:câu|questions)?)?\s*$/iu;
 const localAnswer =
-  /(?:đáp\s*án(?:\s*đúng)?|answer|正解|答え)\s*[:：=\-]\s*([A-Ha-h1-8①②③④⑤⑥⑦⑧])(?:\b|(?=[\s。.,;]|$))/iu;
+  /(?:đáp\s*án(?:\s*đúng)?|answer|正解|答え)\s*(?:[:：=\-]|là)?\s*([A-Ha-h1-8①②③④⑤⑥⑦⑧]+(?:\s*(?:[,;+\/&]|and|và)\s*[A-Ha-h1-8①②③④⑤⑥⑦⑧]+)*)(?=$|[\s。.,;])/iu;
 const tablePair =
-  /(?:^|[\s:：,;|])(?:(?:câu|question|問)\s*)?(\d{1,4})\s*[.\-:)]?\s*([A-Ha-h1-8①②③④⑤⑥⑦⑧])(?=$|[\s,;|])/giu;
+  /(?:^|[\s:：,;|])(?:(?:câu|question|問)\s*)?(\d{1,4})\s*[.\-:)]?\s*([A-Ha-h1-8①②③④⑤⑥⑦⑧]+(?:\s*[,;+\/&]\s*[A-Ha-h1-8①②③④⑤⑥⑦⑧]+)*)(?=$|[\s,;|])/giu;
 const answerIndex = (s: string) => {
   const c = s.toUpperCase();
   return /^[A-H]$/.test(c)
@@ -22,15 +24,11 @@ const answerIndex = (s: string) => {
       ? Number(c) - 1
       : '①②③④⑤⑥⑦⑧'.indexOf(c);
 };
-const extraAnswer = (text: string, end: number) =>
-  text
-    .slice(end)
-    .match(/^\s*(?:[,;/&+–-]|\b(?:và|and)\b)\s*([A-Ha-h1-8①②③④⑤⑥⑦⑧])(?=$|[\s,;/&+–-])/iu)?.[1];
 type Marker = { index: number; end: number; value: number; family: 'letter' | 'number' };
 function markers(text: string): Marker[] {
   return [
     ...text.matchAll(
-      /(?:^|\s)(?:\(([A-Ha-h1-8])\)|([A-Ha-h1-8])[.):：](?![a-z]\.)|([①②③④⑤⑥⑦⑧]))\s*/gu,
+      /(?<!\S)(?:\(([A-Ha-h1-8])\)|([A-Ha-h1-8])[.):：](?![a-z]\.)|([①②③④⑤⑥⑦⑧]))\s*/gu,
     ),
   ].map((m) => {
     const token = m[1] || m[2] || m[3];
@@ -54,7 +52,7 @@ function optionSequence(text: string): Marker[] | null {
   return null;
 }
 
-export function extractOffline(document: DocumentData): OfflineImport {
+export function extractClassic(document: DocumentData): OfflineImport {
   const rows = document.units
     .flatMap((unit) =>
       unit.text.split(/\r?\n/).map((text) => ({
@@ -71,7 +69,7 @@ export function extractOffline(document: DocumentData): OfflineImport {
     );
   type Row = (typeof rows)[number];
   const bodyRows: Row[] = [];
-  const answerTable = new Map<string, { value: number; row: Row; multiple?: boolean }[]>();
+  const answerTable = new Map<string, { values: number[]; row: Row }[]>();
   let inTable = false;
   let scope = 0;
   for (const row of rows) {
@@ -81,8 +79,9 @@ export function extractOffline(document: DocumentData): OfflineImport {
     }
     row.scope = scope;
     const heading =
-      tableHeading.test(row.text) &&
-      (!localAnswer.test(row.text) || [...row.text.matchAll(tablePair)].length > 1);
+      tableHeading.test(row.text) ||
+      (/^(?:bảng\s+)?đáp\s*án\s*[:：]/iu.test(row.text) &&
+        [...row.text.matchAll(tablePair)].length > 0);
     if (heading) inTable = true;
     else if (
       inTable &&
@@ -95,8 +94,8 @@ export function extractOffline(document: DocumentData): OfflineImport {
       for (const match of row.text.matchAll(tablePair)) {
         const n = String(Number(match[1]));
         const values = answerTable.get(n) ?? [];
-        const extra = extraAnswer(row.text, match.index + match[0].length);
-        values.push({ value: answerIndex(match[2]), row, multiple: !!extra });
+        const parsed = parseAnswerSymbols(match[2]);
+        if (parsed) values.push({ values: parsed, row });
         answerTable.set(n, values);
       }
     } else bodyRows.push(row);
@@ -122,14 +121,14 @@ export function extractOffline(document: DocumentData): OfflineImport {
         hasNamedStem = true;
         break;
       }
-      if (localAnswer.test(t) || markers(t).length || section.test(t)) break;
+      if (localAnswer.test(t) || markers(t).some((m) => m.index === 0) || section.test(t)) break;
       stem = back;
     }
     if (
       hasNamedStem ||
       stem < 0 ||
       localAnswer.test(bodyRows[stem].text) ||
-      markers(bodyRows[stem].text).length ||
+      markers(bodyRows[stem].text).some((m) => m.index === 0) ||
       section.test(bodyRows[stem].text)
     )
       continue;
@@ -221,26 +220,24 @@ export function extractOffline(document: DocumentData): OfflineImport {
     const repeated = starts.filter((s) => s.number === start.number).length > 1;
     const entries =
       repeated && ownEntries.length ? ownEntries : repeated && local ? [] : allEntries;
-    if (
-      localMatches.some((m) => extraAnswer(body, m.index + m[0].length)) ||
-      entries.some((e) => e.multiple)
-    ) {
-      skipped.push({
-        number: start.number,
-        reason:
-          'Nguồn ghi nhiều đáp án đúng. Chế độ hiện tại chấm một đáp án, nên chưa nhập câu này.',
-      });
-      continue;
-    }
-    const table = new Set(entries.map((e) => e.value));
-    const tableValue = table.size === 1 ? [...table][0] : null;
-    const localValues = new Set(localMatches.map((m) => answerIndex(m[1])));
-    const localValue = localValues.size === 1 ? [...localValues][0] : null;
+    const tableSets = new Map(entries.map((e) => [e.values.join(','), e.values]));
+    const localSets = new Map(
+      localMatches
+        .map((m) => parseAnswerSymbols(m[1]))
+        .filter((v) => !!v)
+        .map((v) => [v!.join(','), v!]),
+    );
+    const tableValues = tableSets.size === 1 ? [...tableSets.values()][0] : [];
+    const localValues = localSets.size === 1 ? [...localSets.values()][0] : [];
     const conflict =
-      [...localValues, ...table].some((value) => value >= options.length) ||
-      localValues.size > 1 ||
-      (table.size > 0 && (table.size > 1 || (localValue !== null && tableValue !== localValue)));
-    const answer = conflict ? null : (localValue ?? tableValue);
+      [...localValues, ...tableValues].some((value) => value >= options.length) ||
+      localSets.size > 1 ||
+      tableSets.size > 1 ||
+      (localValues.length > 0 &&
+        tableValues.length > 0 &&
+        localValues.join(',') !== tableValues.join(','));
+    const answerValues = conflict ? [] : localValues.length ? localValues : tableValues;
+    const answer = answerValues[0] ?? null;
     const answerRow = local
       ? block.find((r) => new RegExp(localAnswer.source, 'iu').test(r.text))
       : entries[0]?.row;
@@ -278,6 +275,8 @@ export function extractOffline(document: DocumentData): OfflineImport {
       context: start.context.slice(0, 2000),
       options: options.map((o) => o.slice(0, 2000)),
       answerIndex: uncertainAnswer ? null : answer,
+      answerIndexes: !uncertainAnswer && answerValues.length > 1 ? answerValues : undefined,
+      selectionMode: answerValues.length > 1 || expectedAnswers(stem) ? 'multiple' : 'single',
       importWarnings,
       answerEvidence:
         answer !== null && answerRow
@@ -305,15 +304,19 @@ export function extractOffline(document: DocumentData): OfflineImport {
     const distinctScopes = new Set(sameNumber.map((o) => o.scope)).size === sameNumber.length;
     const scopedEntries = entries.filter((e) => e.row.scope === origin.scope);
     const eachHasOwnKey = sameNumber.every((o) => entries.some((e) => e.row.scope === o.scope));
-    const values = new Set(scopedEntries.map((e) => e.value));
+    const signatures = new Map(scopedEntries.map((e) => [e.values.join(','), e.values]));
+    const values = signatures.size === 1 ? [...signatures.values()][0] : [];
     if (
       distinctScopes &&
       eachHasOwnKey &&
-      values.size === 1 &&
-      [...values].every((value) => value < origin.question.options.length) &&
+      signatures.size === 1 &&
+      values.every((value) => value < origin.question.options.length) &&
       scopedEntries.every((e) => (e.row.confidence ?? 100) >= 65)
     ) {
-      origin.question.answerIndex = [...values][0];
+      origin.question.answerIndex = values[0];
+      origin.question.answerIndexes = values.length > 1 ? values : undefined;
+      origin.question.selectionMode =
+        values.length > 1 ? 'multiple' : origin.question.selectionMode;
       origin.question.answerEvidence = {
         kind: 'table',
         label: scopedEntries[0].row.label.slice(0, 200),
@@ -322,6 +325,7 @@ export function extractOffline(document: DocumentData): OfflineImport {
       origin.question.explanation = 'Đáp án từ bảng đáp án của cùng phần trong tài liệu.';
     } else {
       origin.question.answerIndex = null;
+      origin.question.answerIndexes = undefined;
       origin.question.answerEvidence = undefined;
       origin.question.explanation =
         'Số câu bị lặp giữa các phần; không tự gán từ bảng đáp án. Hãy đối chiếu và chọn đáp án.';
@@ -372,5 +376,178 @@ export function extractOffline(document: DocumentData): OfflineImport {
     questions: questions.slice(0, 500),
     warnings,
     report: { detected: starts.length, skipped, expected, duplicateOptions },
+  };
+}
+
+export function extractOffline(document: DocumentData): OfflineImport {
+  const frames = document.units.filter((u) => u.frame);
+  if (!frames.length) return extractClassic(document);
+  const native = extractClassic({ ...document, units: document.units.filter((u) => !u.frame) });
+  const questions: OfflineQuestion[] = [...native.questions];
+  const unresolved: NonNullable<OfflineImport['report']['unresolvedFrames']> = [];
+  const skipped = [...native.report.skipped];
+  let detected = native.report.detected,
+    joined = 0;
+  const same = (a: number[], b: number[]) => a.join(',') === b.join(',');
+  for (const unit of frames) {
+    const frame = unit.frame!;
+    if (frame.joined) joined++;
+    // Recover a dropped dot only when all line-start labels form A,B,… in order.
+    // Do not treat arbitrary prose beginning with A as an option.
+    const lineLabels = [...unit.text.matchAll(/^([A-H])(?:[.):：]|\s)(?:\s*\S.*)$/gm)];
+    const repair =
+      lineLabels.length >= 2 &&
+      lineLabels.length <= 8 &&
+      lineLabels.every((m, i) => m[1].charCodeAt(0) - 65 === i);
+    const text = repair ? unit.text.replace(/^([A-H])\s+(\S.*)$/gm, '$1. $2') : unit.text;
+    const parsed = extractClassic({
+      ...document,
+      fileName: 'frame',
+      units: [{ label: unit.label, text, confidence: unit.confidence }],
+    });
+    let found = parsed.questions;
+    if (!found.length && frame.assetIds.length) {
+      const all = markers(unit.text),
+        labels = all.filter((m) => m.family === 'letter');
+      if (labels.length >= 2 && labels.length <= 8 && labels.every((m, i) => m.value === i)) {
+        found = [
+          {
+            id: randomUUID(),
+            text: unit.text.slice(0, labels[0].index).trim() || 'Xem ảnh câu hỏi gốc.',
+            options: labels.map((_, i) => `Lựa chọn ${String.fromCharCode(65 + i)}`),
+            answerIndex: null,
+            explanation: 'Đối chiếu ảnh gốc và đáp án bên dưới.',
+            sourceLabel: frame.label,
+            sourceQuote: unit.text.slice(0, 8000),
+            needsReview: true,
+            showSourceImage: true,
+            importWarnings: [
+              'Lựa chọn dạng ảnh/chữ chưa đọc đủ. Các nút tương ứng với nhãn trong ảnh gốc.',
+            ],
+          },
+        ];
+      }
+    }
+    if (!found.length) {
+      unresolved.push({
+        id: frame.id,
+        label: frame.label,
+        assetIds: frame.assetIds,
+        text: unit.text,
+        reason:
+          'Chưa tách được câu/lựa chọn trong khung này; có thể là tiêu đề, quảng cáo hoặc câu cần nhập tay.',
+      });
+      continue;
+    }
+    detected += Math.max(found.length, parsed.report.detected);
+    for (const q of found) {
+      q.sourceAssetIds = frame.assetIds;
+      q.importWarnings = [
+        ...(q.importWarnings ?? []).filter((w) => !w.startsWith('Câu không đánh số:')),
+        ...frame.warnings,
+      ];
+      if (text !== unit.text)
+        q.importWarnings.push('Đã khôi phục nhãn lựa chọn thiếu dấu; hãy đối chiếu ảnh gốc.');
+      q.sourceLabel = frame.label;
+      q.sourceQuote = (q.sourceQuote + '\n' + frame.caption).trim().slice(0, 8000);
+      const lines = frame.caption
+        .split(/\r?\n/)
+        .map((t) => t.trim())
+        .filter(Boolean);
+      const first = lines[0] ?? '';
+      let captionAnswers = parseAnswerSymbols(first, q.options.length);
+      const named = first.match(localAnswer);
+      if (!captionAnswers && named) captionAnswers = parseAnswerSymbols(named[1], q.options.length);
+      if (!captionAnswers && /^(?:true|false)$/i.test(first)) {
+        const index = q.options.findIndex((o) => o.trim().toLowerCase() === first.toLowerCase());
+        if (index >= 0) captionAnswers = [index];
+      }
+      if (captionAnswers && found.length === 1) {
+        const existing = correctAnswers(q);
+        if (existing.length && !same(existing, captionAnswers)) {
+          q.answerIndex = null;
+          q.answerIndexes = undefined;
+          q.proposedAnswerIndexes = undefined;
+          q.importWarnings.push(
+            'Đáp án trong ảnh và dòng chú thích bên ngoài không thống nhất. Hãy đối chiếu.',
+          );
+        } else {
+          q.answerIndex = captionAnswers[0];
+          q.answerIndexes = captionAnswers.length > 1 ? captionAnswers : undefined;
+          q.answerEvidence = {
+            kind: 'inline',
+            label: frame.captionLabel || frame.label,
+            text: lines.slice(0, 3).join('\n').slice(0, 500),
+          };
+          q.explanation =
+            lines.slice(1).join('\n').slice(0, 8000) ||
+            'Đáp án được ghép từ dòng chữ ngay sau khung câu hỏi.';
+        }
+      } else if (captionAnswers && found.length > 1) {
+        q.importWarnings.push('Một ảnh có nhiều câu; chưa tự gán dòng đáp án rời cho từng câu.');
+      } else if (!correctAnswers(q).length && first) {
+        const prefix = first
+          .split(/[（(:：]/)[0]
+          .trim()
+          .replace(/[.!]$/, '');
+        const normalize = (s: string) =>
+          s.normalize('NFKC').replace(/\s+/g, ' ').trim().toLowerCase();
+        const matches = q.options
+          .map((o, i) => (normalize(o) === normalize(prefix) ? i : -1))
+          .filter((i) => i >= 0);
+        if (matches.length === 1) {
+          q.proposedAnswerIndexes = matches;
+          q.importWarnings.push(
+            'Đầu lời giải trùng nội dung một lựa chọn. Đây là gợi ý cần xác nhận, chưa tự chấm.',
+          );
+        }
+        q.explanation = frame.caption.slice(0, 8000);
+      }
+      const count = expectedAnswers(q.text);
+      if (count && correctAnswers(q).length && correctAnswers(q).length !== count) {
+        q.proposedAnswerIndexes = correctAnswers(q);
+        q.answerIndex = null;
+        q.answerIndexes = undefined;
+        q.importWarnings.push(
+          `Câu yêu cầu ${count} đáp án nhưng nguồn đọc được chưa khớp số lượng. Hãy kiểm tra.`,
+        );
+      }
+      q.selectionMode =
+        count || correctAnswers(q).length > 1 ? 'multiple' : (q.selectionMode ?? 'single');
+      questions.push(q);
+    }
+  }
+  const duplicateOptions = questions.flatMap((q, i) =>
+    new Set(q.options.map((o) => o.trim())).size !== q.options.length ? [String(i + 1)] : [],
+  );
+  const positions = new Map(
+    document.units.flatMap((u, i) => [[u.frame?.label ?? u.label, i] as const]),
+  );
+  questions.sort(
+    (a, b) =>
+      (positions.get(a.sourceLabel.split(' / ')[0]) ?? 0) -
+      (positions.get(b.sourceLabel.split(' / ')[0]) ?? 0),
+  );
+  return {
+    questions: questions.slice(0, 500),
+    warnings: [
+      `Đã nhận ${Math.min(questions.length, 500)} câu từ ${frames.length} khung ảnh và phần chữ.`,
+      ...(unresolved.length
+        ? [
+            `${unresolved.length} khung chưa xác định là câu hỏi; xem ảnh gốc để xác nhận bỏ qua hoặc nhập tay.`,
+          ]
+        : []),
+      ...(joined
+        ? [`Đã nối ${joined} khung qua trang. Các câu này được đánh dấu để đối chiếu.`]
+        : []),
+    ],
+    report: {
+      detected,
+      skipped,
+      expected: native.report.expected,
+      duplicateOptions,
+      unresolvedFrames: unresolved,
+      joinedFrames: joined,
+    },
   };
 }

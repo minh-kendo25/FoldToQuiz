@@ -1,6 +1,7 @@
 import { contextBridge, ipcRenderer, webUtils } from 'electron';
 import type { DesktopAPI, Progress } from '../shared/model.js';
 const api: DesktopAPI = {
+  asset: (id) => ipcRenderer.invoke('asset:get', id),
   openAiStudio: () => ipcRenderer.invoke('settings:ai-studio'),
   pasteApiKeys: () => ipcRenderer.invoke('keys:paste'),
   state: () => ipcRenderer.invoke('state'),

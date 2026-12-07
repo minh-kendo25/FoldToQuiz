@@ -4,14 +4,14 @@ Tiếng Việt · [English](README.en.md)
 
 **Tài liệu của bạn. Cách ôn tập mới.**
 
-Ứng dụng Windows mã nguồn mở giúp chuyển PDF, Word và PowerPoint thành bộ câu hỏi trắc nghiệm bằng Gemini, sử dụng **API key của chính bạn**. Luyện tập, thi thử và ôn lại câu sai ngay trên máy.
+Ứng dụng Windows mã nguồn mở giúp chuyển đề có sẵn trong PDF, Word và PowerPoint thành bộ câu hỏi trắc nghiệm **offline, không cần key**. Có thể dùng thêm Gemini với **API key của chính bạn** để tạo câu hỏi mới từ lý thuyết. Luyện tập, thi thử và ôn lại câu sai ngay trên máy.
 
-> Phiên bản 0.4.0 đọc đề theo bố cục và vị trí ảnh: ghép câu trong ảnh với đáp án bên ngoài bằng OCR offline Việt/Anh/Nhật. Không cần Gemini/API cho chế độ nhập đề có sẵn.
+> Phiên bản 0.5.0 giữ ảnh gốc để đối chiếu, nối khung bị ngắt qua trang và ghép đáp án bên ngoài ảnh. Hỗ trợ chọn nhiều đáp án và chấm đúng toàn bộ tập lựa chọn. Chạy OCR offline Việt/Anh/Nhật, không cần Gemini/API khi nhập đề có sẵn.
 
 ## Tải ứng dụng Windows
 
-[![Tải portable — mở dùng ngay](docs/download-portable.svg)](https://github.com/minh-kendo25/Note2Quiz/releases/latest/download/Note2Quiz-0.4.0-x64-portable.exe)
-[![Tải bộ cài Windows](docs/download-setup.svg)](https://github.com/minh-kendo25/Note2Quiz/releases/latest/download/Note2Quiz-0.4.0-x64-setup.exe)
+[![Tải portable — mở dùng ngay](docs/download-portable.svg)](https://github.com/minh-kendo25/Note2Quiz/releases/latest/download/Note2Quiz-0.5.0-x64-portable.exe)
+[![Tải bộ cài Windows](docs/download-setup.svg)](https://github.com/minh-kendo25/Note2Quiz/releases/latest/download/Note2Quiz-0.5.0-x64-setup.exe)
 
 **Windows 10/11 64-bit.** Chọn **portable** để mở dùng thử mà không cần cài đặt, hoặc **bộ cài** để thêm ứng dụng và shortcut vào máy. Không cần cài Node.js khi dùng các file `.exe` này.
 
@@ -33,6 +33,8 @@ Khi nâng cấp từ 0.2.0, hãy lưu bài đang làm và đóng cửa sổ Note
 - OCR Việt/Anh/Nhật viết ngang, model đóng gói sẵn. Đọc cả PDF scan và trang vừa có chữ vừa có ảnh; ghép với chữ gốc theo vị trí. Không cần key, tải model hay gửi tài liệu lên cloud.
 - Word giữ ảnh đúng vị trí trong nội dung; PowerPoint dùng tọa độ các khối để xếp thứ tự đọc/cột. Câu trong ảnh có thể ghép với đáp án ngoài ảnh; đọc chú thích Word gắn vào ảnh. Ảnh lặp được đọc tại từng vị trí, không xóa mất lần xuất hiện.
 - Đọc nhiều bảng đáp án theo từng phần; giữ vị trí/trích đoạn đáp án để kiểm tra. Câu không đánh số được thử ghép theo nhóm lựa chọn và gắn cờ kiểm tra. Đáp án OCR khó đọc hoặc mâu thuẫn được để trống.
+- Đối chiếu ảnh câu hỏi và vùng đáp án ngay cạnh nội dung đã nhận; phóng to ảnh. Các mảnh PDF nối qua trang được gắn cờ kiểm tra. Khung chưa đọc được vẫn hiện để nhập tay hoặc xác nhận bỏ qua.
+- Nhận đáp án rời như `A`, `CD`, `C,E` và True/False ngay sau ảnh. Đáp án nhiều lựa chọn dùng ô chọn và nút xác nhận; chọn thiếu hoặc thừa đều tính sai. Bản nháp lựa chọn được lưu khi đóng app.
 - Sửa chữ OCR và đọc lại ngay trong app, hoàn toàn offline; file gốc được giữ nguyên.
 - Nhận đề đánh số `Câu 1`, `Question 1`, `Q1`, `問1` hoặc `1.`; từ 2–8 lựa chọn bằng chữ/số, gồm kiểu ngoặc, số khoanh tròn và ký tự toàn chiều rộng. Câu có số lựa chọn khác phần lớn đề được gắn cờ để kiểm tra. Đọc bảng đáp án nhiều cột; thiếu/không thống nhất thì để trống, không tự đoán.
 - Giữ hướng dẫn từng phần, chỉ rõ câu bị bỏ qua và cảnh báo lựa chọn trùng trong bản gốc. Một số gạch chân trong văn bản Nhật của PDF được giữ bằng `【…】`; đây không phải công cụ giữ toàn bộ định dạng PDF. Đề có bố cục khác có thể cần AI và kiểm tra lại.
@@ -41,7 +43,7 @@ Khi nâng cấp từ 0.2.0, hãy lưu bài đang làm và đóng cửa sổ Note
 - Xem và sửa câu hỏi, đáp án, lời giải trước khi học.
 - Luyện tập báo đúng/sai ngay, thi thử chấm sau khi nộp bài và ôn câu sai.
 - Tự lưu bài đang làm, khôi phục sau khi đóng ứng dụng.
-- Nhập/xuất bộ đề JSON để chia sẻ; file xuất không chứa API key hoặc lịch sử cá nhân.
+- Nhập/xuất bộ đề JSON kèm ảnh nguồn để chia sẻ; file xuất không chứa API key hoặc lịch sử cá nhân. Vẫn đọc bộ đề v1; thư viện cũ được sao lưu trước khi chuyển sang v2.
 - Nhiều API key, nhóm theo project, chờ quota và chuyển sang cấu hình còn khả dụng.
 - Lưu tiến độ tạo đề theo từng phần, tạm dừng và tiếp tục sau.
 - Bộ đề mẫu để thử mà không cần API key.
@@ -89,7 +91,7 @@ Nếu Electron chưa tải runtime sau `npm ci`, chạy `npx install-electron --
 
 ## Dữ liệu và quyền riêng tư
 
-- Bộ đề, tiến độ, văn bản của phiên tạo đề và key mã hóa nằm trong thư mục dữ liệu ứng dụng của Electron (`app.getPath('userData')`; trên Windows thường trong `%APPDATA%/Note2Quiz` hoặc `%APPDATA%/note2quiz`).
+- Bộ đề, tiến độ, ảnh nguồn trong `media/`, văn bản của phiên tạo đề và key mã hóa nằm trong thư mục dữ liệu ứng dụng của Electron (`app.getPath('userData')`; trên Windows thường trong `%APPDATA%/Note2Quiz` hoặc `%APPDATA%/note2quiz`). Ảnh không còn được đề/phiên tạo đề sử dụng được dọn ở lần mở tiếp theo. Khi chuyển từ thư viện v1, app giữ `library.v1.backup.json`.
 - API key được mã hóa bằng Electron safeStorage / Windows DPAPI. Không lưu key dạng văn bản, không gửi key về renderer sau khi lưu. Các chương trình chạy dưới cùng tài khoản Windows vẫn có thể tiếp cận dữ liệu theo mô hình bảo vệ của Windows.
 - Khi chọn Gemini, **văn bản tài liệu được gửi trực tiếp đến Google**. OCR và chuyển đề offline không gửi ảnh/văn bản lên Google. Không có máy chủ trung gian của Note2Quiz. Chính sách xử lý dữ liệu và giá áp dụng theo dịch vụ Google đang dùng.
 - Làm bài, chấm điểm và lưu tiến độ với bộ đề đã tạo không cần mạng.
@@ -97,12 +99,12 @@ Nếu Electron chưa tải runtime sau `npm ci`, chạy `npx install-electron --
 
 ## Giới hạn hiện tại
 
-- Hiện chấm một đáp án đúng mỗi câu. Nguồn ghi nhiều đáp án (ví dụ A,C) được báo chưa hỗ trợ, không tự lấy đáp án đầu để chấm.
+- Hỗ trợ một hoặc nhiều đáp án đúng, 2–8 lựa chọn. Không có đáp án rõ ràng thì để trống; gợi ý trùng nội dung lời giải cần người dùng xác nhận trước khi chấm.
 - Chưa hỗ trợ `.doc`/`.ppt` cũ hoặc PDF có mật khẩu. Lưu file Office cũ thành `.docx`/`.pptx` trước khi nhập.
-- Mỗi tài liệu tối đa 80 trang/ảnh OCR (PDF có văn bản tối đa 400 trang). Trang PDF có ảnh lớn (từ khoảng 3% diện tích trang) cũng được OCR dù có nhiều chữ gốc; ảnh rất nhỏ và lớp chữ lỗi vẫn có thể cần xử lý riêng.
+- Mỗi tài liệu tối đa 500 khung/trang OCR, PDF tối đa 400 trang. Ảnh rất nhỏ và lớp chữ lỗi vẫn có thể cần xử lý riêng. Bản xem ảnh giới hạn tổng 20 MB mỗi tài liệu và được thu nhỏ; app sẽ cảnh báo nếu không giữ thêm được ảnh.
 - OCR có thể sai với chữ viết tay, ảnh mờ, nhiều cột, hình vector và công thức. Word dùng thứ tự neo ảnh trong XML, PowerPoint dùng tọa độ; chữ xoay, khối chồng nhau, bố cục tự do và thứ tự neo ảnh nổi khác thứ tự nhìn thấy vẫn có thể ghép sai. Ảnh EMF/WMF và nội dung nhúng kiểu OLE chưa được OCR.
-- Trích đề offline dùng quy tắc nhận dạng định dạng phổ biến, không tự hiểu lý thuyết hoặc suy luận đáp án. Câu không nhận đủ bốn lựa chọn được bỏ qua và báo số lượng; có thể dùng Gemini hoặc chỉnh tài liệu để nhập lại.
-- Bản nhập hiện giữ phần chữ, chưa giữ nguyên hình minh họa, hình trong đáp án và công thức dưới dạng ảnh. Chỉ tô màu/gạch chân không có nhãn đáp án chưa được coi là đáp án đúng. Bố cục và bảng phức tạp có thể mất thông tin khi trích chữ. Có màn hình xem văn bản đã đọc để kiểm tra.
+- Trích đề offline dùng quy tắc cấu trúc và vị trí, không tự hiểu lý thuyết hoặc suy luận đáp án. Khung không tách được câu/lựa chọn được đưa vào mục xem lại; bạn có thể nhập tay kèm ảnh gốc. Không bảo đảm đúng với mọi bố cục đề.
+- Giữ bản xem ảnh raster và vùng chữ cạnh ảnh trong PDF, không tái tạo toàn bộ định dạng Word/PPT hoặc hình vector. Ghép mảnh cần cùng bề rộng và vị trí tiếp nối rõ ràng; có thể ghép sai hoặc bỏ sót. Chỉ tô màu/gạch chân không có nhãn đáp án chưa được coi là đáp án đúng. OCR và đáp án vẫn cần đối chiếu trước khi lưu.
 - Trích đoạn được kiểm tra có xuất hiện trong phần văn bản gửi AI. Điều này **không chứng minh đáp án đúng về mặt kiến thức**; người dùng vẫn cần kiểm tra.
 - Tài liệu được chia thành các phần. Khi số câu ít hơn số phần, lấy các phần trải đều; không đảm bảo bao phủ toàn bộ kiến thức.
 - Chế độ trích câu có sẵn giữ tối đa số câu đã chọn; có thể tạo ít hơn nếu thiếu nội dung, trùng câu hoặc không đủ dữ kiện. Chưa phải bộ phân tích tất cả định dạng đề thi.

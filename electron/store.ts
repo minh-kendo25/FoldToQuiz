@@ -12,7 +12,7 @@ import {
 
 export type StoredKey = KeyInfo & { encrypted: string };
 type DiskState = {
-  version: 1;
+  version: 2;
   decks: Deck[];
   settings: Settings;
   keys: StoredKey[];
@@ -20,7 +20,7 @@ type DiskState = {
 };
 export class Store {
   data: DiskState = {
-    version: 1,
+    version: 2,
     decks: [],
     settings: settingsSchema.parse({}),
     keys: [],
@@ -38,9 +38,9 @@ export class Store {
       throw e;
     }
     const raw = JSON.parse(text);
-    if (raw.version !== 1) throw new Error('Phiên bản thư viện chưa được hỗ trợ.');
+    if (![1, 2].includes(raw.version)) throw new Error('Phiên bản thư viện chưa được hỗ trợ.');
     this.data = {
-      version: 1,
+      version: 2,
       decks: z.array(deckSchema).parse(raw.decks),
       settings: settingsSchema.parse(raw.settings),
       keys: z
@@ -61,6 +61,14 @@ export class Store {
     if (this.data.job?.status === 'running') {
       this.data.job.status = 'paused';
       this.data.job.message = 'Phiên tạo đề trước đã tạm dừng. Bạn có thể tiếp tục.';
+    }
+    if (raw.version === 1) {
+      try {
+        await writeFile(path.join(this.directory, 'library.v1.backup.json'), text, { flag: 'wx' });
+      } catch (e) {
+        if ((e as NodeJS.ErrnoException).code !== 'EEXIST') throw e;
+      }
+      await this.save();
     }
   }
   save() {

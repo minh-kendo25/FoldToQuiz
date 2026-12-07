@@ -2,7 +2,9 @@ import path from 'node:path';
 import { createHash } from 'node:crypto';
 import type AdmZip from 'adm-zip';
 import { XMLParser } from 'fast-xml-parser';
-import type { SourceUnit } from '../shared/model.js';
+import type { SourceUnit, SourceFrame } from '../shared/model.js';
+import type { AssetCollector } from './media.js';
+import { parseAnswerSymbols } from '../shared/source-answers.js';
 import { readingOrder } from './layout.js';
 
 type Node = Record<string, any>;
@@ -15,6 +17,7 @@ type Part = {
   height?: number;
   confidence?: number;
   label?: string;
+  frame?: SourceFrame;
 };
 type Recognize = (image: Buffer, label: string) => Promise<{ text: string; confidence: number }>;
 const ordered = new XMLParser({
@@ -196,6 +199,7 @@ export async function readOffice(
   recognize: Recognize,
   warnings: string[],
   signal?: AbortSignal,
+  assets?: AssetCollector,
 ): Promise<SourceUnit[]> {
   const units: SourceUnit[] = [];
   const cache = new Map<string, { text: string; confidence: number }>();
@@ -232,13 +236,22 @@ export async function readOffice(
       }
       // Cached OCR is reused at EVERY occurrence. Deduplicating image occurrences
       // loses question/answer associations when the same picture is reused.
-      if (result.text)
+      const imageId = await assets?.capture(image, label, 'question');
+      if (result.text || imageId)
         resolved.push({
           ...part,
           image: undefined,
           text: result.text,
           confidence: result.confidence,
           label: `${label} · OCR ${path.posix.basename(part.image)} · vị trí ${resolved.length + 1}`,
+          frame: {
+            id: `${label}-image-${resolved.length + 1}`,
+            label: `${label} · ảnh ${resolved.length + 1}`,
+            assetIds: imageId ? [imageId] : [],
+            caption: '',
+            captionLabel: label,
+            warnings: [],
+          },
         });
       else
         warnings.push(
@@ -266,7 +279,12 @@ export async function readOffice(
     for (const part of orderedParts) {
       if (part.confidence !== undefined) {
         flush();
-        units.push({ label: part.label!, text: part.text!, confidence: part.confidence });
+        units.push({
+          label: part.label!,
+          text: part.text!,
+          confidence: part.confidence,
+          frame: part.frame,
+        });
       } else if (part.label) {
         flush();
         units.push({ label: part.label, text: part.text ?? '' });
@@ -352,5 +370,33 @@ export async function readOffice(
     warnings.push(
       `Có ${orphanImages.length} ảnh không xác định được vị trí; không tự chèn vào cuối đề để tránh ghép nhầm đáp án.`,
     );
-  return units;
+  const associated: SourceUnit[] = [];
+  let current: SourceFrame | undefined;
+  for (const unit of units) {
+    if (unit.frame) {
+      associated.push(unit);
+      current = unit.frame;
+      continue;
+    }
+    const first = unit.text.trimStart().split('\n')[0].trim();
+    if (
+      current &&
+      (parseAnswerSymbols(first) ||
+        /^(?:true|false)$/i.test(first) ||
+        /^(?:đáp\s*án|answer|正解|答え)/iu.test(first))
+    ) {
+      const cut = unit.text.search(/\n\s*(?:câu\s*\d+|question\s*\d+|問\s*\d+)/iu);
+      current.caption +=
+        (current.caption ? '\n' : '') + (cut >= 0 ? unit.text.slice(0, cut) : unit.text);
+      current.captionLabel = unit.label;
+      if (cut >= 0) {
+        associated.push({ ...unit, text: unit.text.slice(cut) });
+        current = undefined;
+      }
+    } else {
+      associated.push(unit);
+      current = undefined;
+    }
+  }
+  return associated;
 }

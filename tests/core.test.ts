@@ -258,7 +258,7 @@ test('atomic queued saves preserve the last update and never expose encrypted cr
     await loaded.load();
     assert.equal(loaded.data.decks[0].title, 'Version 4');
     assert.ok(!JSON.stringify(loaded.state()).includes('ciphertext'));
-    assert.equal(JSON.parse(await readFile(path.join(dir, 'library.json'), 'utf8')).version, 1);
+    assert.equal(JSON.parse(await readFile(path.join(dir, 'library.json'), 'utf8')).version, 2);
   } finally {
     await rm(dir, { recursive: true, force: true });
   }

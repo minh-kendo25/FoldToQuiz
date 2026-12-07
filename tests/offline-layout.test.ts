@@ -147,7 +147,7 @@ test('a Word comment anchored to a picture supplies its original answer once', a
   assert.equal(result.questions.length, 1);
   assert.equal(result.questions[0].answerIndex, 1);
   assert.match(result.questions[0].answerEvidence!.label, /Chú thích Word 7/);
-  assert.equal(units.filter((u) => u.text.includes('Answer: B')).length, 1);
+  assert.equal(units.filter((u) => u.frame?.caption.includes('Answer: B')).length, 1);
 });
 
 test('Word alternate image representations are read once and absolute package relationship paths resolve', async () => {
@@ -269,7 +269,7 @@ test('real offline OCR imports a Word picture with external answers and a hybrid
     const file = path.join(dir, 'hybrid.pdf');
     await writeFile(file, await pdf.save());
     const imported = await parseDocument(file);
-    assert.match(imported.units[0].label, /OCR/);
+    assert.ok(imported.units.some((u) => u.label.includes('OCR')));
     const quiz = extractOffline(imported);
     assert.equal(quiz.questions.length, 1);
     assert.equal(quiz.questions[0].answerIndex, 1);
@@ -343,11 +343,12 @@ test('offline questions support two to eight choices, retain numeric options and
   assert.equal(invalid.questions[0].answerIndex, null);
 });
 
-test('multi-answer questions are reported as unsupported rather than silently graded using the first answer', () => {
+test('multi-answer questions retain the entire original answer set', () => {
   for (const suffix of ['\nAnswer: A, C', '\nAnswer: A and C', '\nBẢNG ĐÁP ÁN\n1. A,C']) {
     const quiz = extractOffline(doc(question + suffix));
-    assert.equal(quiz.questions.length, 0);
-    assert.match(quiz.report.skipped[0].reason, /nhiều đáp án đúng/);
+    assert.equal(quiz.questions.length, 1);
+    assert.deepEqual(quiz.questions[0].answerIndexes, [0, 2]);
+    assert.equal(quiz.questions[0].selectionMode, 'multiple');
   }
   const normal = extractOffline(
     doc(

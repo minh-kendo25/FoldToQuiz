@@ -6,7 +6,11 @@ import { readingOrder, layoutText, type LayoutLine } from './layout.js';
 
 const require = createRequire(import.meta.url);
 const unpacked = (value: string) => value.replace(/app\.asar([\\/])/, 'app.asar.unpacked$1');
-export type ReadOptions = { signal?: AbortSignal; onProgress?: (message: string) => void };
+export type ReadOptions = {
+  signal?: AbortSignal;
+  onProgress?: (message: string) => void;
+  onAsset?: (asset: import('../shared/model.js').SourceAsset, data: Buffer) => Promise<void>;
+};
 
 export class LocalOCR {
   private worker: Worker | null = null;

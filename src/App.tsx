@@ -44,6 +44,10 @@ import type {
   OfflineQuestion,
   OfflineImport,
 } from '../shared/model';
+import { AnswerEditor } from './AnswerEditor';
+import { expectedAnswers } from '../shared/source-answers';
+import { AssetContext, SourceImages, QuestionImage } from './SourceMedia';
+import { correctAnswers, isCorrect, multiple, selection, type Selection } from '../shared/answers';
 import { MAX_KEY_INPUT, MAX_KEYS, parseApiKeys } from '../shared/api-keys';
 import { version } from '../package.json';
 
@@ -285,405 +289,417 @@ export default function App() {
     ) ?? [];
   const running = state?.job?.status === 'running';
   return (
-    <div className="app-shell" aria-busy={!!busy}>
-      <aside className="sidebar">
-        <Brand />
-        <div className="workspace-label">GÓC HỌC TẬP</div>
-        <nav aria-label="Điều hướng chính">
-          <button
-            className={`nav-item ${['library', 'deck', 'study'].includes(view) ? 'active' : ''}`}
-            onClick={() => setView('library')}
-          >
-            <LayoutGrid size={19} />
-            Bộ đề của tôi<span className="nav-count">{state?.decks.length ?? 0}</span>
-          </button>
-          <button
-            className={`nav-item ${view === 'create' ? 'active' : ''}`}
-            onClick={() => setView('create')}
-          >
-            <Plus size={19} />
-            Tạo bộ đề mới
-          </button>
-        </nav>
-        <div className="sidebar-tip">
-          <span className="tip-icon">
-            <BookOpen size={20} />
-          </span>
-          <strong>Mỗi ngày một chút.</strong>
-          <p>
-            Ôn lại hôm nay,
-            <br />
-            tự tin hơn ngày mai.
-          </p>
-        </div>
-        <div className="sidebar-bottom">
-          <button
-            className={`nav-item ${view === 'settings' ? 'active' : ''}`}
-            aria-label="Cài đặt AI"
-            aria-describedby="sidebar-key-count"
-            onClick={() => setView('settings')}
-          >
-            <Settings2 size={19} />
-            Cài đặt AI
-            <span id="sidebar-key-count" className="nav-count" aria-label="Số API key đã lưu">
-              {state?.keys.length ?? 0}
+    <AssetContext.Provider value={{ ...document?.assets, ...active?.assets }}>
+      <div className="app-shell" aria-busy={!!busy}>
+        <aside className="sidebar">
+          <Brand />
+          <div className="workspace-label">GÓC HỌC TẬP</div>
+          <nav aria-label="Điều hướng chính">
+            <button
+              className={`nav-item ${['library', 'deck', 'study'].includes(view) ? 'active' : ''}`}
+              onClick={() => setView('library')}
+            >
+              <LayoutGrid size={19} />
+              Bộ đề của tôi<span className="nav-count">{state?.decks.length ?? 0}</span>
+            </button>
+            <button
+              className={`nav-item ${view === 'create' ? 'active' : ''}`}
+              onClick={() => setView('create')}
+            >
+              <Plus size={19} />
+              Tạo bộ đề mới
+            </button>
+          </nav>
+          <div className="sidebar-tip">
+            <span className="tip-icon">
+              <BookOpen size={20} />
             </span>
-            <span className={`status-dot ${state?.keys.length ? 'connected' : ''}`} />
-          </button>
-          <div className="local-note">
-            <ShieldCheck size={15} />
-            <span>Bộ đề được lưu trên máy</span>
+            <strong>Mỗi ngày một chút.</strong>
+            <p>
+              Ôn lại hôm nay,
+              <br />
+              tự tin hơn ngày mai.
+            </p>
           </div>
-          <span className="version">Note2Quiz · v{version}</span>
-        </div>
-      </aside>
-      <div className="main-shell">
-        <header className="topbar">
-          <span className="breadcrumb">
-            Góc học tập <ChevronRight size={14} />
-            <strong>
-              {view === 'library'
-                ? 'Bộ đề của tôi'
-                : view === 'create'
-                  ? 'Tạo bộ đề'
-                  : view === 'settings'
-                    ? 'Cài đặt AI'
-                    : view === 'study'
-                      ? 'Luyện tập'
-                      : 'Chi tiết bộ đề'}
-            </strong>
-          </span>
-          <span className="topbar-note">
-            <span className="status-dot connected" /> Không gian học tập của bạn
-          </span>
-        </header>
-        <main>
-          {view === 'library' && (
-            <>
-              <div className="page-heading">
-                <div>
-                  <div className="eyebrow">HỌC THEO CÁCH CỦA BẠN</div>
-                  <h1>Hôm nay, mình ôn gì?</h1>
-                  <p>Biến tài liệu thành câu hỏi. Hiểu bài hơn qua mỗi lần luyện tập.</p>
-                </div>
-                <Button onClick={() => setView('create')}>
-                  <Plus size={18} />
-                  Tạo bộ đề
-                </Button>
-              </div>
-              <section className="hero">
-                <div className="hero-content">
-                  <span className="pill">
-                    <FileText size={14} />
-                    Từ tài liệu đến bài ôn tập
-                  </span>
-                  <h2>
-                    Tài liệu của bạn.
-                    <br />
-                    Cách ôn tập mới.
-                  </h2>
-                  <p>
-                    Thêm PDF, Word hoặc PowerPoint để tạo
-                    <br className="wide-only" /> bộ câu hỏi và bắt đầu luyện tập.
-                  </p>
-                  <Button onClick={() => setView('create')}>
-                    Tạo từ tài liệu <ArrowRight size={17} />
-                  </Button>
-                  <span className="hero-formats">PDF · DOCX · PPTX · TXT</span>
-                </div>
-                <Illustration />
-              </section>
-              <div className="stats">
-                <Stat
-                  icon={<Layers3 size={21} />}
-                  value={state?.decks.length ?? 0}
-                  label="Bộ đề của bạn"
-                />
-                <Stat icon={<FileText size={21} />} value={total} label="Câu hỏi đã lưu" />
-                <Stat icon={<CheckCircle2 size={21} />} value={studied} label="Câu đã luyện tập" />
-                <Stat icon={<RotateCcw size={21} />} value={wrong} label="Câu cần ôn lại" />
-              </div>
-              {state?.job && state.job.status !== 'done' && (
-                <div className="notice job-inline">
-                  <LoaderCircle size={20} className={running ? 'spin' : ''} />
+          <div className="sidebar-bottom">
+            <button
+              className={`nav-item ${view === 'settings' ? 'active' : ''}`}
+              aria-label="Cài đặt AI"
+              aria-describedby="sidebar-key-count"
+              onClick={() => setView('settings')}
+            >
+              <Settings2 size={19} />
+              Cài đặt AI
+              <span id="sidebar-key-count" className="nav-count" aria-label="Số API key đã lưu">
+                {state?.keys.length ?? 0}
+              </span>
+              <span className={`status-dot ${state?.keys.length ? 'connected' : ''}`} />
+            </button>
+            <div className="local-note">
+              <ShieldCheck size={15} />
+              <span>Bộ đề được lưu trên máy</span>
+            </div>
+            <span className="version">Note2Quiz · v{version}</span>
+          </div>
+        </aside>
+        <div className="main-shell">
+          <header className="topbar">
+            <span className="breadcrumb">
+              Góc học tập <ChevronRight size={14} />
+              <strong>
+                {view === 'library'
+                  ? 'Bộ đề của tôi'
+                  : view === 'create'
+                    ? 'Tạo bộ đề'
+                    : view === 'settings'
+                      ? 'Cài đặt AI'
+                      : view === 'study'
+                        ? 'Luyện tập'
+                        : 'Chi tiết bộ đề'}
+              </strong>
+            </span>
+            <span className="topbar-note">
+              <span className="status-dot connected" /> Không gian học tập của bạn
+            </span>
+          </header>
+          <main>
+            {view === 'library' && (
+              <>
+                <div className="page-heading">
                   <div>
-                    <strong>
-                      {running ? 'Đang tạo' : 'Đã tạm dừng'}: {state.job.options.title}
-                    </strong>
-                    <p>
-                      {state.job.next}/{state.job.chunks.length} phần đã hoàn thành
-                    </p>
+                    <div className="eyebrow">HỌC THEO CÁCH CỦA BẠN</div>
+                    <h1>Hôm nay, mình ôn gì?</h1>
+                    <p>Biến tài liệu thành câu hỏi. Hiểu bài hơn qua mỗi lần luyện tập.</p>
                   </div>
-                  <Button variant="secondary" onClick={() => setView('create')}>
-                    Xem tiến độ <ArrowRight size={15} />
+                  <Button onClick={() => setView('create')}>
+                    <Plus size={18} />
+                    Tạo bộ đề
                   </Button>
                 </div>
-              )}
-              <section className="library-section">
-                <div className="section-heading">
-                  <h2>
-                    Bộ đề của tôi <span className="count-label">{state?.decks.length ?? 0}</span>
-                  </h2>
-                  <Button
-                    variant="ghost"
-                    disabled={!!busy}
-                    onClick={() =>
-                      task('Đang nhập bộ đề…', async () => {
-                        const s = await api.importDeck();
-                        if (s) {
-                          setState(s);
-                          inform('Đã nhập bộ đề.');
-                        }
-                      })
-                    }
-                  >
-                    <Download size={16} />
-                    Nhập bộ đề
-                  </Button>
-                </div>
-                <div className="library-tools">
-                  <div className="tabs" role="group" aria-label="Lọc bộ đề">
-                    {[
-                      ['all', 'Tất cả'],
-                      ['progress', 'Đang học'],
-                      ['wrong', 'Cần ôn lại'],
-                    ].map(([id, label]) => (
-                      <button
-                        key={id}
-                        className={filter === id ? 'selected' : ''}
-                        onClick={() => setFilter(id)}
-                      >
-                        {label}
-                      </button>
-                    ))}
-                  </div>
-                  <label className="search">
-                    <Search size={17} />
-                    <input
-                      aria-label="Tìm bộ đề"
-                      placeholder="Tìm bộ đề…"
-                      value={query}
-                      onChange={(e) => setQuery(e.target.value)}
-                    />
-                  </label>
-                </div>
-                {!state ? (
-                  <div className="empty">
-                    <LoaderCircle className="spin" />
-                    <p>Đang mở thư viện…</p>
-                  </div>
-                ) : !decks.length ? (
-                  <div className="empty">
-                    <span className="empty-icon">
-                      <FolderOpen size={31} />
+                <section className="hero">
+                  <div className="hero-content">
+                    <span className="pill">
+                      <FileText size={14} />
+                      Từ tài liệu đến bài ôn tập
                     </span>
-                    <h3>
-                      {query || filter !== 'all'
-                        ? 'Chưa có bộ đề phù hợp'
-                        : 'Bộ đề đầu tiên đang chờ bạn'}
-                    </h3>
+                    <h2>
+                      Tài liệu của bạn.
+                      <br />
+                      Cách ôn tập mới.
+                    </h2>
                     <p>
-                      {query || filter !== 'all'
-                        ? 'Thử từ khóa hoặc bộ lọc khác nhé.'
-                        : 'Thêm tài liệu để bắt đầu, hoặc thử một bài ôn mẫu.'}
+                      Thêm PDF, Word hoặc PowerPoint để tạo
+                      <br className="wide-only" /> bộ câu hỏi và bắt đầu luyện tập.
                     </p>
-                    {!query && filter === 'all' && (
-                      <div className="button-row">
-                        <Button
-                          variant="secondary"
-                          onClick={() =>
-                            task('Đang mở đề mẫu…', async () => {
-                              const s = await api.demo();
-                              setState(s);
-                              const d = s.decks.find((d) => d.isDemo);
-                              if (d) openDeck(d.id);
-                            })
-                          }
-                        >
-                          <Play size={16} />
-                          Thử bộ đề mẫu
-                        </Button>
-                        <Button onClick={() => setView('create')}>
-                          <Plus size={16} />
-                          Tạo bộ đề
-                        </Button>
-                      </div>
-                    )}
+                    <Button onClick={() => setView('create')}>
+                      Tạo từ tài liệu <ArrowRight size={17} />
+                    </Button>
+                    <span className="hero-formats">PDF · DOCX · PPTX · TXT</span>
                   </div>
-                ) : (
-                  <div className="deck-grid">
-                    {decks.map((deck) => {
-                      const complete = Object.keys(deck.results).length;
-                      const mistakes = Object.values(deck.results).filter((r) => !r.correct).length;
-                      return (
-                        <article className="deck-card" key={deck.id}>
-                          <div className="card-top">
-                            <span className="file-icon">
-                              <FileText size={22} />
-                            </span>
-                            <span className="file-badge">
-                              {deck.isDemo
-                                ? 'ĐỀ MẪU'
-                                : deck.fileName.split('.').at(-1)?.toUpperCase()}
-                            </span>
-                            <button
-                              className="icon-button"
-                              aria-label={`Xóa ${deck.title}`}
-                              onClick={() => setDeleteId(deck.id)}
-                            >
-                              <Trash2 size={16} />
-                            </button>
-                          </div>
-                          <button className="card-title" onClick={() => openDeck(deck.id)}>
-                            {deck.title}
-                          </button>
-                          <p className="card-source" title={deck.fileName}>
-                            {deck.fileName}
-                          </p>
-                          <div className="card-meta">
-                            <span>
-                              <Layers3 size={14} />
-                              {deck.questions.length} câu hỏi
-                            </span>
-                            <span>
-                              <Clock3 size={14} />
-                              {date(deck.createdAt)}
-                            </span>
-                          </div>
-                          <div className="progress-track">
-                            <div
-                              style={{ width: `${(complete / deck.questions.length) * 100}%` }}
-                            />
-                          </div>
-                          <div className="card-progress">
-                            <span>
-                              {complete}/{deck.questions.length} câu đã ôn
-                            </span>
-                            {mistakes > 0 && <span className="text-amber">{mistakes} câu sai</span>}
-                          </div>
-                          <Button
-                            variant="secondary"
-                            className="full-width"
-                            onClick={() => openDeck(deck.id)}
-                          >
-                            {deck.session && !deck.session.submitted ? 'Tiếp tục học' : 'Mở bộ đề'}
-                            <ArrowRight size={16} />
-                          </Button>
-                        </article>
-                      );
-                    })}
+                  <Illustration />
+                </section>
+                <div className="stats">
+                  <Stat
+                    icon={<Layers3 size={21} />}
+                    value={state?.decks.length ?? 0}
+                    label="Bộ đề của bạn"
+                  />
+                  <Stat icon={<FileText size={21} />} value={total} label="Câu hỏi đã lưu" />
+                  <Stat
+                    icon={<CheckCircle2 size={21} />}
+                    value={studied}
+                    label="Câu đã luyện tập"
+                  />
+                  <Stat icon={<RotateCcw size={21} />} value={wrong} label="Câu cần ôn lại" />
+                </div>
+                {state?.job && state.job.status !== 'done' && (
+                  <div className="notice job-inline">
+                    <LoaderCircle size={20} className={running ? 'spin' : ''} />
+                    <div>
+                      <strong>
+                        {running ? 'Đang tạo' : 'Đã tạm dừng'}: {state.job.options.title}
+                      </strong>
+                      <p>
+                        {state.job.next}/{state.job.chunks.length} phần đã hoàn thành
+                      </p>
+                    </div>
+                    <Button variant="secondary" onClick={() => setView('create')}>
+                      Xem tiến độ <ArrowRight size={15} />
+                    </Button>
                   </div>
                 )}
-              </section>
-              <div className="page-footer">
-                <ShieldCheck size={15} />
-                Luyện tập offline với bộ đề đã lưu. Tạo đề bằng Gemini cần kết nối mạng.
-              </div>
-            </>
-          )}
-          {view === 'create' && state && (
-            <CreateView
-              state={state}
-              document={document}
-              setDocument={setDocument}
-              setState={setState}
-              busy={busy}
-              task={task}
-              openDeck={openDeck}
-              settings={() => setView('settings')}
-            />
-          )}
-          {view === 'settings' && state && (
-            <SettingsView
-              state={state}
-              setState={setState}
-              busy={busy}
-              task={task}
-              inform={inform}
-            />
-          )}
-          {view === 'deck' && active && (
-            <DeckView
-              deck={active}
-              busy={busy}
-              task={task}
-              update={update}
-              start={start}
-              continueStudy={() => setView('study')}
-              back={() => setView('library')}
-              inform={inform}
-            />
-          )}
-          {view === 'study' && active?.session && (
-            <StudyView
-              deck={active}
-              busy={busy}
-              task={task}
-              update={update}
-              back={() => setView('deck')}
-              start={start}
-            />
-          )}
-        </main>
-      </div>
-      {busy && (
-        <div className="busy-indicator" role="status">
-          <LoaderCircle size={16} className="spin" />
-          {readProgress || busy}
-          {!!readProgress && (
+                <section className="library-section">
+                  <div className="section-heading">
+                    <h2>
+                      Bộ đề của tôi <span className="count-label">{state?.decks.length ?? 0}</span>
+                    </h2>
+                    <Button
+                      variant="ghost"
+                      disabled={!!busy}
+                      onClick={() =>
+                        task('Đang nhập bộ đề…', async () => {
+                          const s = await api.importDeck();
+                          if (s) {
+                            setState(s);
+                            inform('Đã nhập bộ đề.');
+                          }
+                        })
+                      }
+                    >
+                      <Download size={16} />
+                      Nhập bộ đề
+                    </Button>
+                  </div>
+                  <div className="library-tools">
+                    <div className="tabs" role="group" aria-label="Lọc bộ đề">
+                      {[
+                        ['all', 'Tất cả'],
+                        ['progress', 'Đang học'],
+                        ['wrong', 'Cần ôn lại'],
+                      ].map(([id, label]) => (
+                        <button
+                          key={id}
+                          className={filter === id ? 'selected' : ''}
+                          onClick={() => setFilter(id)}
+                        >
+                          {label}
+                        </button>
+                      ))}
+                    </div>
+                    <label className="search">
+                      <Search size={17} />
+                      <input
+                        aria-label="Tìm bộ đề"
+                        placeholder="Tìm bộ đề…"
+                        value={query}
+                        onChange={(e) => setQuery(e.target.value)}
+                      />
+                    </label>
+                  </div>
+                  {!state ? (
+                    <div className="empty">
+                      <LoaderCircle className="spin" />
+                      <p>Đang mở thư viện…</p>
+                    </div>
+                  ) : !decks.length ? (
+                    <div className="empty">
+                      <span className="empty-icon">
+                        <FolderOpen size={31} />
+                      </span>
+                      <h3>
+                        {query || filter !== 'all'
+                          ? 'Chưa có bộ đề phù hợp'
+                          : 'Bộ đề đầu tiên đang chờ bạn'}
+                      </h3>
+                      <p>
+                        {query || filter !== 'all'
+                          ? 'Thử từ khóa hoặc bộ lọc khác nhé.'
+                          : 'Thêm tài liệu để bắt đầu, hoặc thử một bài ôn mẫu.'}
+                      </p>
+                      {!query && filter === 'all' && (
+                        <div className="button-row">
+                          <Button
+                            variant="secondary"
+                            onClick={() =>
+                              task('Đang mở đề mẫu…', async () => {
+                                const s = await api.demo();
+                                setState(s);
+                                const d = s.decks.find((d) => d.isDemo);
+                                if (d) openDeck(d.id);
+                              })
+                            }
+                          >
+                            <Play size={16} />
+                            Thử bộ đề mẫu
+                          </Button>
+                          <Button onClick={() => setView('create')}>
+                            <Plus size={16} />
+                            Tạo bộ đề
+                          </Button>
+                        </div>
+                      )}
+                    </div>
+                  ) : (
+                    <div className="deck-grid">
+                      {decks.map((deck) => {
+                        const complete = Object.keys(deck.results).length;
+                        const mistakes = Object.values(deck.results).filter(
+                          (r) => !r.correct,
+                        ).length;
+                        return (
+                          <article className="deck-card" key={deck.id}>
+                            <div className="card-top">
+                              <span className="file-icon">
+                                <FileText size={22} />
+                              </span>
+                              <span className="file-badge">
+                                {deck.isDemo
+                                  ? 'ĐỀ MẪU'
+                                  : deck.fileName.split('.').at(-1)?.toUpperCase()}
+                              </span>
+                              <button
+                                className="icon-button"
+                                aria-label={`Xóa ${deck.title}`}
+                                onClick={() => setDeleteId(deck.id)}
+                              >
+                                <Trash2 size={16} />
+                              </button>
+                            </div>
+                            <button className="card-title" onClick={() => openDeck(deck.id)}>
+                              {deck.title}
+                            </button>
+                            <p className="card-source" title={deck.fileName}>
+                              {deck.fileName}
+                            </p>
+                            <div className="card-meta">
+                              <span>
+                                <Layers3 size={14} />
+                                {deck.questions.length} câu hỏi
+                              </span>
+                              <span>
+                                <Clock3 size={14} />
+                                {date(deck.createdAt)}
+                              </span>
+                            </div>
+                            <div className="progress-track">
+                              <div
+                                style={{ width: `${(complete / deck.questions.length) * 100}%` }}
+                              />
+                            </div>
+                            <div className="card-progress">
+                              <span>
+                                {complete}/{deck.questions.length} câu đã ôn
+                              </span>
+                              {mistakes > 0 && (
+                                <span className="text-amber">{mistakes} câu sai</span>
+                              )}
+                            </div>
+                            <Button
+                              variant="secondary"
+                              className="full-width"
+                              onClick={() => openDeck(deck.id)}
+                            >
+                              {deck.session && !deck.session.submitted
+                                ? 'Tiếp tục học'
+                                : 'Mở bộ đề'}
+                              <ArrowRight size={16} />
+                            </Button>
+                          </article>
+                        );
+                      })}
+                    </div>
+                  )}
+                </section>
+                <div className="page-footer">
+                  <ShieldCheck size={15} />
+                  Luyện tập offline với bộ đề đã lưu. Tạo đề bằng Gemini cần kết nối mạng.
+                </div>
+              </>
+            )}
+            {view === 'create' && state && (
+              <CreateView
+                state={state}
+                document={document}
+                setDocument={setDocument}
+                setState={setState}
+                busy={busy}
+                task={task}
+                openDeck={openDeck}
+                settings={() => setView('settings')}
+              />
+            )}
+            {view === 'settings' && state && (
+              <SettingsView
+                state={state}
+                setState={setState}
+                busy={busy}
+                task={task}
+                inform={inform}
+              />
+            )}
+            {view === 'deck' && active && (
+              <DeckView
+                deck={active}
+                busy={busy}
+                task={task}
+                update={update}
+                start={start}
+                continueStudy={() => setView('study')}
+                back={() => setView('library')}
+                inform={inform}
+              />
+            )}
+            {view === 'study' && active?.session && (
+              <StudyView
+                deck={active}
+                busy={busy}
+                task={task}
+                update={update}
+                back={() => setView('deck')}
+                start={start}
+              />
+            )}
+          </main>
+        </div>
+        {busy && (
+          <div className="busy-indicator" role="status">
+            <LoaderCircle size={16} className="spin" />
+            {readProgress || busy}
+            {!!readProgress && (
+              <button
+                className="icon-button"
+                aria-label="Dừng đọc tài liệu"
+                onClick={() =>
+                  void api
+                    .cancelDocument()
+                    .catch((e) => setToast({ text: cleanError(e), error: true }))
+                }
+              >
+                <X size={16} />
+              </button>
+            )}
+          </div>
+        )}
+        {toast && (
+          <div
+            className={`toast ${toast.error ? 'error' : ''}`}
+            role={toast.error ? 'alert' : 'status'}
+          >
+            {toast.error ? <XCircle size={19} /> : <CheckCircle2 size={19} />}
+            <span>{toast.text}</span>
             <button
               className="icon-button"
-              aria-label="Dừng đọc tài liệu"
-              onClick={() =>
-                void api
-                  .cancelDocument()
-                  .catch((e) => setToast({ text: cleanError(e), error: true }))
-              }
+              aria-label="Đóng thông báo"
+              onClick={() => setToast(null)}
             >
-              <X size={16} />
+              <X size={17} />
             </button>
-          )}
-        </div>
-      )}
-      {toast && (
-        <div
-          className={`toast ${toast.error ? 'error' : ''}`}
-          role={toast.error ? 'alert' : 'status'}
-        >
-          {toast.error ? <XCircle size={19} /> : <CheckCircle2 size={19} />}
-          <span>{toast.text}</span>
-          <button
-            className="icon-button"
-            aria-label="Đóng thông báo"
-            onClick={() => setToast(null)}
-          >
-            <X size={17} />
-          </button>
-        </div>
-      )}
-      {deleteId && (
-        <Modal title="Xóa bộ đề?" onClose={() => setDeleteId(null)}>
-          <p>Bộ đề và tiến độ luyện tập của bộ đề này sẽ bị xóa khỏi máy.</p>
-          <div className="modal-actions">
-            <Button variant="secondary" onClick={() => setDeleteId(null)}>
-              Giữ lại
-            </Button>
-            <Button
-              variant="danger"
-              disabled={!!busy}
-              onClick={() =>
-                task('Đang xóa…', async () => {
-                  setState(await api.deleteDeck(deleteId));
-                  setDeleteId(null);
-                })
-              }
-            >
-              Xóa bộ đề
-            </Button>
           </div>
-        </Modal>
-      )}
-    </div>
+        )}
+        {deleteId && (
+          <Modal title="Xóa bộ đề?" onClose={() => setDeleteId(null)}>
+            <p>Bộ đề và tiến độ luyện tập của bộ đề này sẽ bị xóa khỏi máy.</p>
+            <div className="modal-actions">
+              <Button variant="secondary" onClick={() => setDeleteId(null)}>
+                Giữ lại
+              </Button>
+              <Button
+                variant="danger"
+                disabled={!!busy}
+                onClick={() =>
+                  task('Đang xóa…', async () => {
+                    setState(await api.deleteDeck(deleteId));
+                    setDeleteId(null);
+                  })
+                }
+              >
+                Xóa bộ đề
+              </Button>
+            </div>
+          </Modal>
+        )}
+      </div>
+    </AssetContext.Provider>
   );
 }
 function cleanError(e: unknown) {
@@ -1164,18 +1180,25 @@ function OfflineReview({
   onEditSource: () => void;
 }) {
   const [confirmed, setConfirmed] = useState(false);
+  const [framesChecked, setFramesChecked] = useState(false);
   const resultRef = useRef<HTMLElement>(null);
   const firstId = draft.questions[0]?.id;
   useEffect(() => {
     setConfirmed(false);
+    setFramesChecked(false);
     resultRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     resultRef.current?.focus({ preventScroll: true });
   }, [firstId]);
-  const missing = draft.questions.filter((q) => q.answerIndex === null).length;
+  const missing = draft.questions.filter(
+    (q) =>
+      q.answerIndex === null ||
+      (!!expectedAnswers(q.text) && correctAnswers(q).length !== expectedAnswers(q.text)),
+  ).length;
   const invalid = draft.questions.some((q) => !q.text.trim() || q.options.some((o) => !o.trim()));
   const empty = !draft.questions.length;
   const partial =
     draft.report.skipped.length > 0 ||
+    !!draft.report.unresolvedFrames?.length ||
     (draft.report.expected !== null && draft.questions.length < draft.report.expected);
   const change = (index: number, patch: Partial<OfflineQuestion>) => {
     setConfirmed(false);
@@ -1271,6 +1294,89 @@ function OfflineReview({
           </ul>
         </details>
       )}
+      {!!draft.report.unresolvedFrames?.length && (
+        <details className="unresolved-frames">
+          <summary>Khung cần xem lại ({draft.report.unresolvedFrames.length})</summary>
+          <p>
+            Kiểm tra các ảnh này. Bạn có thể nhập tay câu chưa đọc được hoặc bỏ qua ảnh ngoài đề.
+          </p>
+          {draft.report.unresolvedFrames.map((frame) => (
+            <details key={frame.id} className="question-preview">
+              <summary>
+                {frame.label} · {frame.reason}
+              </summary>
+              <SourceImages ids={frame.assetIds} />
+              <pre className="frame-ocr">{frame.text || 'Chưa nhận được chữ.'}</pre>
+              <div className="button-row">
+                <Button
+                  variant="secondary"
+                  disabled={!!busy}
+                  onClick={() => {
+                    setConfirmed(false);
+                    setFramesChecked(false);
+                    setDraft({
+                      ...draft,
+                      questions: [
+                        ...draft.questions,
+                        {
+                          id: crypto.randomUUID(),
+                          text: 'Xem ảnh câu hỏi gốc.',
+                          options: ['', '', '', ''],
+                          answerIndex: null,
+                          explanation: '',
+                          sourceLabel: frame.label,
+                          sourceQuote: frame.text.slice(0, 8000),
+                          needsReview: true,
+                          sourceAssetIds: frame.assetIds,
+                          showSourceImage: true,
+                          importWarnings: [
+                            'Câu thêm từ khung chưa nhận được; cần nhập lựa chọn và đối chiếu đáp án.',
+                          ],
+                        },
+                      ],
+                      report: {
+                        ...draft.report,
+                        unresolvedFrames: draft.report.unresolvedFrames!.filter(
+                          (f) => f.id !== frame.id,
+                        ),
+                      },
+                    });
+                  }}
+                >
+                  Thêm khung này thành câu hỏi
+                </Button>
+                <Button
+                  variant="ghost"
+                  onClick={() => {
+                    setConfirmed(false);
+                    setDraft({
+                      ...draft,
+                      report: {
+                        ...draft.report,
+                        unresolvedFrames: draft.report.unresolvedFrames!.filter(
+                          (f) => f.id !== frame.id,
+                        ),
+                      },
+                    });
+                  }}
+                >
+                  Bỏ qua khung ngoài đề
+                </Button>
+              </div>
+            </details>
+          ))}
+        </details>
+      )}
+      {!!draft.report.unresolvedFrames?.length && (
+        <label className="checkbox-label">
+          <input
+            type="checkbox"
+            checked={framesChecked}
+            onChange={(e) => setFramesChecked(e.target.checked)}
+          />
+          Tôi đã xem các khung chưa nhận và xác nhận bỏ qua chúng
+        </label>
+      )}
       {!empty && <h3>Kiểm tra đề trước khi lưu</h3>}
       {draft.questions.map((q, index) => (
         <details
@@ -1293,73 +1399,73 @@ function OfflineReview({
             <ChevronDown size={16} />
           </summary>
           <div className="question-preview-body">
-            {!!q.importWarnings?.length && (
-              <div className="notice warning">{q.importWarnings.join(' ')}</div>
-            )}
-            {!!q.context && (
-              <label className="field">
-                Hướng dẫn / ngữ cảnh
-                <textarea
-                  maxLength={2000}
-                  rows={3}
-                  value={q.context}
-                  onChange={(e) => change(index, { context: e.target.value })}
-                />
-              </label>
-            )}
-            <label className="field">
-              Nội dung câu {index + 1}
-              <textarea
-                maxLength={5000}
-                value={q.text}
-                rows={2}
-                onChange={(e) => change(index, { text: e.target.value })}
-              />
-            </label>
-            {q.options.map((option, i) => (
-              <label className="field" key={i}>
-                Lựa chọn {letters[i]}
-                <input
-                  maxLength={2000}
-                  value={option}
-                  onChange={(e) =>
-                    change(index, {
-                      options: q.options.map((o, j) => (j === i ? e.target.value : o)),
-                    })
-                  }
-                />
-              </label>
-            ))}
-            <label className="field">
-              Đáp án đúng câu {index + 1}
-              <select
-                aria-label={`Đáp án đúng câu ${index + 1}`}
-                value={q.answerIndex ?? ''}
-                onChange={(e) =>
-                  change(index, {
-                    answerIndex: e.target.value === '' ? null : Number(e.target.value),
-                  })
-                }
-              >
-                <option value="">Chọn sau khi kiểm tra tài liệu</option>
-                {letters.slice(0, q.options.length).map((letter, i) => (
-                  <option key={i} value={i}>
-                    {letter}. {q.options[i]}
-                  </option>
+            <div className={q.sourceAssetIds?.length ? 'review-grid' : ''}>
+              {!!q.sourceAssetIds?.length && (
+                <aside className="review-original">
+                  <strong>Ảnh gốc · đối chiếu câu và đáp án</strong>
+                  <SourceImages ids={q.sourceAssetIds} />
+                </aside>
+              )}
+              <div className="review-fields">
+                {!!q.importWarnings?.length && (
+                  <div className="notice warning">{q.importWarnings.join(' ')}</div>
+                )}
+                {!!q.context && (
+                  <label className="field">
+                    Hướng dẫn / ngữ cảnh
+                    <textarea
+                      maxLength={2000}
+                      rows={3}
+                      value={q.context}
+                      onChange={(e) => change(index, { context: e.target.value })}
+                    />
+                  </label>
+                )}
+                <label className="field">
+                  Nội dung câu {index + 1}
+                  <textarea
+                    maxLength={5000}
+                    value={q.text}
+                    rows={2}
+                    onChange={(e) => change(index, { text: e.target.value })}
+                  />
+                </label>
+                {q.options.map((option, i) => (
+                  <label className="field" key={i}>
+                    Lựa chọn {letters[i]}
+                    <input
+                      maxLength={2000}
+                      value={option}
+                      onChange={(e) =>
+                        change(index, {
+                          options: q.options.map((o, j) => (j === i ? e.target.value : o)),
+                        })
+                      }
+                    />
+                  </label>
                 ))}
-              </select>
-            </label>
-            <Source question={{ ...q, answerIndex: q.answerIndex ?? 0 }} />
-            <Button
-              variant="ghost"
-              onClick={() => {
-                setConfirmed(false);
-                setDraft({ ...draft, questions: draft.questions.filter((_, i) => i !== index) });
-              }}
-            >
-              <Trash2 size={15} />
-              Bỏ câu này
-            </Button>
+                <AnswerEditor
+                  question={q}
+                  label={`Đáp án đúng câu ${index + 1}`}
+                  disabled={!!busy}
+                  onChange={(patch) => change(index, patch)}
+                />
+                <Source question={{ ...q, answerIndex: q.answerIndex ?? 0 }} />
+                <Button
+                  variant="ghost"
+                  onClick={() => {
+                    setConfirmed(false);
+                    setDraft({
+                      ...draft,
+                      questions: draft.questions.filter((_, i) => i !== index),
+                    });
+                  }}
+                >
+                  <Trash2 size={15} />
+                  Bỏ câu này
+                </Button>
+              </div>
+            </div>
           </div>
         </details>
       ))}
@@ -1374,7 +1480,13 @@ function OfflineReview({
             Tôi đã đối chiếu câu hỏi và đáp án với tài liệu gốc
           </label>
           <Button
-            disabled={!!busy || !!missing || invalid || !confirmed}
+            disabled={
+              !!busy ||
+              !!missing ||
+              invalid ||
+              !confirmed ||
+              (!!draft.report.unresolvedFrames?.length && !framesChecked)
+            }
             onClick={() =>
               void onSave(
                 draft.questions.map((q) => ({
@@ -1639,7 +1751,7 @@ function DeckView({
   continueStudy,
   inform,
 }: DeckProps & { continueStudy: () => void; inform: (s: string) => void }) {
-  const [editing, setEditing] = useState<Question | null>(null);
+  const [editing, setEditing] = useState<OfflineQuestion | null>(null);
   const [title, setTitle] = useState(deck.title);
   const [editTitle, setEditTitle] = useState(false);
   const [replaceMode, setReplaceMode] = useState<StudySession['mode'] | null>(null);
@@ -1768,10 +1880,10 @@ function DeckView({
                 {q.context && <p className="question-context">{q.context}</p>}
                 <div className="preview-options">
                   {q.options.map((o, j) => (
-                    <div className={j === q.answerIndex ? 'correct' : ''} key={j}>
+                    <div className={correctAnswers(q).includes(j) ? 'correct' : ''} key={j}>
                       <strong>{letters[j]}</strong>
                       {o}
-                      {j === q.answerIndex && <Check size={17} />}
+                      {correctAnswers(q).includes(j) && <Check size={17} />}
                     </div>
                   ))}
                 </div>
@@ -1824,19 +1936,12 @@ function DeckView({
               />
             </label>
           ))}
-          <label className="field">
-            Đáp án đúng
-            <select
-              value={editing.answerIndex}
-              onChange={(e) => setEditing({ ...editing, answerIndex: Number(e.target.value) })}
-            >
-              {letters.slice(0, editing.options.length).map((l, i) => (
-                <option key={i} value={i}>
-                  {l}
-                </option>
-              ))}
-            </select>
-          </label>
+          <AnswerEditor
+            question={editing}
+            label="Đáp án đúng"
+            disabled={!!busy}
+            onChange={(patch) => setEditing({ ...editing, ...patch })}
+          />
           <label className="field">
             Giải thích
             <textarea
@@ -1861,14 +1966,21 @@ function DeckView({
               Hủy
             </Button>
             <Button
-              disabled={!!busy || !editing.text.trim() || editing.options.some((o) => !o.trim())}
+              disabled={
+                !!busy ||
+                editing.answerIndex === null ||
+                !editing.text.trim() ||
+                editing.options.some((o) => !o.trim())
+              }
               onClick={() =>
                 task('Đang lưu câu hỏi…', async () => {
                   const results = { ...deck.results };
                   delete results[editing.id];
                   await update({
                     ...deck,
-                    questions: deck.questions.map((q) => (q.id === editing.id ? editing : q)),
+                    questions: deck.questions.map((q) =>
+                      q.id === editing.id ? { ...editing, answerIndex: editing.answerIndex! } : q,
+                    ),
                     results,
                     session: null,
                   });
@@ -1938,6 +2050,7 @@ function Source({ question: q }: { question: Question }) {
         {q.sourceLabel || 'Nguồn tài liệu'}
         <ChevronDown size={14} />
       </summary>
+      <SourceImages ids={q.sourceAssetIds} />
       <blockquote>
         {q.sourceQuote || 'Chưa xác minh được trích đoạn nguồn. Hãy đối chiếu tài liệu gốc.'}
       </blockquote>
@@ -1959,22 +2072,48 @@ function StudyView({ deck, busy, task, update, back, start }: DeckProps) {
     .filter((q): q is Question => !!q);
   const q = questions[session.index];
   const chosen = q ? session.answers[q.id] : undefined;
+  const picked = selection(chosen);
+  const draftPicks = q ? (session.drafts?.[q.id] ?? picked) : [];
   const reveal = session.mode !== 'exam' && chosen !== undefined;
-  const answered = Object.keys(session.answers).length;
-  const score = questions.filter((q) => session.answers[q.id] === q.answerIndex).length;
-  async function answer(index: number) {
+  const effectiveAnswers: Record<string, Selection> = { ...session.answers };
+  if (session.mode === 'exam')
+    for (const [id, values] of Object.entries(session.drafts ?? {})) {
+      if (values.length) effectiveAnswers[id] = values;
+      else delete effectiveAnswers[id];
+    }
+  const answered = Object.keys(effectiveAnswers).length;
+  const score = questions.filter((q) => isCorrect(q, effectiveAnswers[q.id])).length;
+  const formatAnswer = (question: Question, value: Selection | undefined) =>
+    selection(value)
+      .map((i) => letters[i] + '. ' + question.options[i])
+      .join(' · ') || 'Chưa trả lời';
+  async function submitAnswer(value: Selection) {
     if (busy || reveal) return;
     await task('Đang lưu câu trả lời…', async () => {
-      const next = { ...session, answers: { ...session.answers, [q.id]: index } };
+      const next = { ...session, answers: { ...session.answers, [q.id]: value } };
       const results = { ...deck.results };
       if (session.mode !== 'exam')
         results[q.id] = {
-          correct: index === q.answerIndex,
+          correct: isCorrect(q, value),
           attempts: (results[q.id]?.attempts ?? 0) + 1,
-          lastAnswer: index,
+          lastAnswer: selection(value)[0] ?? -1,
+          lastAnswers: selection(value),
         };
       await update({ ...deck, session: next, results });
     });
+  }
+  async function answer(index: number) {
+    if (busy || reveal) return;
+    if (!multiple(q)) {
+      await submitAnswer(index);
+      return;
+    }
+    const values = draftPicks.includes(index)
+      ? draftPicks.filter((i) => i !== index)
+      : [...draftPicks, index].sort((a, b) => a - b);
+    await task('Đang lưu lựa chọn…', () =>
+      update({ ...deck, session: { ...session, drafts: { ...session.drafts, [q.id]: values } } }),
+    );
   }
   async function navigate(index: number) {
     await task('Đang lưu tiến độ…', () => update({ ...deck, session: { ...session, index } }));
@@ -1984,14 +2123,19 @@ function StudyView({ deck, busy, task, update, back, start }: DeckProps) {
       const results = { ...deck.results };
       if (session.mode === 'exam')
         for (const question of questions) {
-          const value = session.answers[question.id];
+          const value = effectiveAnswers[question.id];
           results[question.id] = {
-            correct: value === question.answerIndex,
+            correct: isCorrect(question, value),
             attempts: (results[question.id]?.attempts ?? 0) + 1,
-            lastAnswer: value ?? -1,
+            lastAnswer: selection(value)[0] ?? -1,
+            lastAnswers: selection(value),
           };
         }
-      await update({ ...deck, results, session: { ...session, submitted: true } });
+      await update({
+        ...deck,
+        results,
+        session: { ...session, answers: effectiveAnswers, submitted: true },
+      });
       setConfirm(false);
     });
   }
@@ -2038,12 +2182,12 @@ function StudyView({ deck, busy, task, update, back, start }: DeckProps) {
         <section className="panel">
           <h2>Xem lại bài làm</h2>
           {questions.map((question, i) => {
-            const answer = session.answers[question.id];
+            const answer = effectiveAnswers[question.id];
             return (
               <details key={question.id} className="question-preview">
                 <summary>
                   <span
-                    className={`question-number ${answer === question.answerIndex ? 'good' : 'bad'}`}
+                    className={`question-number ${isCorrect(question, answer) ? 'good' : 'bad'}`}
                   >
                     {i + 1}
                   </span>
@@ -2052,18 +2196,10 @@ function StudyView({ deck, busy, task, update, back, start }: DeckProps) {
                 </summary>
                 <div className="question-preview-body">
                   <p>
-                    Bạn chọn:{' '}
-                    <strong>
-                      {answer === undefined
-                        ? 'Chưa trả lời'
-                        : `${letters[answer]}. ${question.options[answer]}`}
-                    </strong>
+                    Bạn chọn: <strong>{formatAnswer(question, answer)}</strong>
                   </p>
                   <p className="text-green">
-                    Đáp án đúng:{' '}
-                    <strong>
-                      {letters[question.answerIndex]}. {question.options[question.answerIndex]}
-                    </strong>
+                    Đáp án đúng: <strong>{formatAnswer(question, correctAnswers(question))}</strong>
                   </p>
                   <p>{question.explanation}</p>
                   <Source question={question} />
@@ -2115,45 +2251,72 @@ function StudyView({ deck, busy, task, update, back, start }: DeckProps) {
           </div>
           {q.context && <p className="question-context">{q.context}</p>}
           <h2>{q.text}</h2>
+          <QuestionImage question={q} />
+          {multiple(q) && (
+            <p className="multi-instruction">
+              Chọn tất cả đáp án đúng, rồi bấm{' '}
+              {session.mode === 'exam' ? 'Ghi nhận đáp án' : 'Kiểm tra đáp án'}. Chọn đủ và không
+              chọn thừa mới tính đúng.
+            </p>
+          )}
           <div className="answer-options">
             {q.options.map((option, i) => {
               const cls = reveal
-                ? i === q.answerIndex
+                ? correctAnswers(q).includes(i)
                   ? 'correct'
-                  : i === chosen
+                  : picked.includes(i)
                     ? 'incorrect'
                     : ''
-                : i === chosen
+                : (multiple(q) ? draftPicks : picked).includes(i)
                   ? 'chosen'
                   : '';
               return (
                 <button
                   key={q.id + i}
                   className={`answer-option ${cls}`}
+                  role={multiple(q) ? 'checkbox' : undefined}
+                  aria-checked={multiple(q) ? draftPicks.includes(i) : undefined}
                   disabled={!!busy || reveal}
                   onClick={() => void answer(i)}
                 >
+                  {multiple(q) && (
+                    <span className="choice-checkbox" aria-hidden="true">
+                      {(reveal ? picked : draftPicks).includes(i) ? '✓' : ''}
+                    </span>
+                  )}
                   <span className="answer-letter">{letters[i]}</span>
                   <span>{option}</span>
-                  {reveal && i === q.answerIndex ? (
+                  {reveal && correctAnswers(q).includes(i) ? (
                     <CheckCircle2 size={21} />
-                  ) : reveal && i === chosen ? (
+                  ) : reveal && picked.includes(i) ? (
                     <XCircle size={21} />
                   ) : null}
                 </button>
               );
             })}
           </div>
+          {multiple(q) && !reveal && (
+            <Button
+              disabled={!!busy || !draftPicks.length}
+              onClick={() => void submitAnswer(draftPicks)}
+            >
+              {session.mode === 'exam' ? 'Ghi nhận đáp án' : 'Kiểm tra đáp án'}
+            </Button>
+          )}
           {reveal && (
             <div
-              className={`answer-feedback ${chosen === q.answerIndex ? 'good' : 'bad'}`}
+              className={`answer-feedback ${isCorrect(q, chosen) ? 'good' : 'bad'}`}
               role="status"
             >
               <strong>
-                {chosen === q.answerIndex ? <CheckCircle2 size={20} /> : <XCircle size={20} />}{' '}
-                {chosen === q.answerIndex
+                {isCorrect(q, chosen) ? <CheckCircle2 size={20} /> : <XCircle size={20} />}{' '}
+                {isCorrect(q, chosen)
                   ? 'Chính xác!'
-                  : 'Chưa đúng. Đáp án đúng là ' + letters[q.answerIndex] + '.'}
+                  : 'Chưa đúng. Đáp án đúng: ' +
+                    correctAnswers(q)
+                      .map((i) => letters[i])
+                      .join(', ') +
+                    '.'}
               </strong>
               <p>{q.explanation}</p>
               {q.needsReview && (
@@ -2187,13 +2350,13 @@ function StudyView({ deck, busy, task, update, back, start }: DeckProps) {
           <h3>Danh sách câu hỏi</h3>
           <div className="question-map-grid">
             {questions.map((item, i) => {
-              const answer = session.answers[item.id];
+              const answer = effectiveAnswers[item.id];
               return (
                 <button
                   key={item.id}
                   aria-label={`Đến câu ${i + 1}`}
                   aria-current={i === session.index ? 'step' : undefined}
-                  className={`${i === session.index ? 'current' : ''} ${answer !== undefined ? (session.mode === 'exam' ? 'filled' : answer === item.answerIndex ? 'good' : 'bad') : ''}`}
+                  className={`${i === session.index ? 'current' : ''} ${answer !== undefined ? (session.mode === 'exam' ? 'filled' : isCorrect(item, answer) ? 'good' : 'bad') : ''}`}
                   disabled={!!busy}
                   onClick={() => void navigate(i)}
                 >
