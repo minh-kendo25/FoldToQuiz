@@ -9,6 +9,7 @@ import {
   ChevronDown,
   ChevronRight,
   Clock3,
+  ClipboardPaste,
   Download,
   FileText,
   FolderOpen,
@@ -40,7 +41,10 @@ import type {
   GenerationOptions,
   Question,
   StudySession,
+  OfflineQuestion,
 } from '../shared/model';
+import { MAX_KEY_INPUT, MAX_KEYS, parseApiKeys } from '../shared/api-keys';
+import { version } from '../package.json';
 
 const api = window.note2quiz;
 type View = 'library' | 'create' | 'settings' | 'deck' | 'study';
@@ -183,6 +187,7 @@ export default function App() {
   const [selected, setSelected] = useState<string | null>(null);
   const [document, setDocument] = useState<DocumentData | null>(null);
   const [busy, setBusy] = useState('');
+  const [readProgress, setReadProgress] = useState('');
   const [toast, setToast] = useState<{ text: string; error: boolean } | null>(null);
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState('all');
@@ -206,8 +211,10 @@ export default function App() {
         })
         .catch(() => {});
     });
+    const offRead = api.onDocumentProgress(setReadProgress);
     return () => {
       alive.current = false;
+      offRead();
       off();
     };
   }, []);
@@ -311,17 +318,22 @@ export default function App() {
         <div className="sidebar-bottom">
           <button
             className={`nav-item ${view === 'settings' ? 'active' : ''}`}
+            aria-label="Cài đặt AI"
+            aria-describedby="sidebar-key-count"
             onClick={() => setView('settings')}
           >
             <Settings2 size={19} />
             Cài đặt AI
+            <span id="sidebar-key-count" className="nav-count" aria-label="Số API key đã lưu">
+              {state?.keys.length ?? 0}
+            </span>
             <span className={`status-dot ${state?.keys.length ? 'connected' : ''}`} />
           </button>
           <div className="local-note">
             <ShieldCheck size={15} />
             <span>Bộ đề được lưu trên máy</span>
           </div>
-          <span className="version">Note2Quiz · v0.1.0</span>
+          <span className="version">Note2Quiz · v{version}</span>
         </div>
       </aside>
       <div className="main-shell">
@@ -616,7 +628,20 @@ export default function App() {
       {busy && (
         <div className="busy-indicator" role="status">
           <LoaderCircle size={16} className="spin" />
-          {busy}
+          {readProgress || busy}
+          {!!readProgress && (
+            <button
+              className="icon-button"
+              aria-label="Dừng đọc tài liệu"
+              onClick={() =>
+                void api
+                  .cancelDocument()
+                  .catch((e) => setToast({ text: cleanError(e), error: true }))
+              }
+            >
+              <X size={16} />
+            </button>
+          )}
         </div>
       )}
       {toast && (
@@ -700,10 +725,15 @@ function CreateView({
   const [difficulty, setDifficulty] = useState<GenerationOptions['difficulty']>('mixed');
   const [mode, setMode] = useState<GenerationOptions['mode']>('generate');
   const [drag, setDrag] = useState(false);
+  const [method, setMethod] = useState<'offline' | 'ai'>('offline');
+  const [draft, setDraft] = useState<{ questions: OfflineQuestion[]; warnings: string[] } | null>(
+    null,
+  );
   const job = state.job;
   function loaded(d: DocumentData | null) {
     if (d) {
       setDocument(d);
+      setDraft(null);
       setTitle(d.fileName.replace(/\.[^.]+$/, ''));
     }
   }
@@ -852,7 +882,7 @@ function CreateView({
                     Chọn tài liệu
                   </Button>
                   <span className="small-note">
-                    PDF cần có văn bản; chưa hỗ trợ ảnh scan và OCR.
+                    Tự đọc PDF scan và ảnh trong Word/PowerPoint bằng OCR tiếng Việt/Anh trên máy.
                   </span>
                 </>
               )}
@@ -898,52 +928,108 @@ function CreateView({
                 onChange={(e) => setTitle(e.target.value)}
               />
             </label>
-            <div className="form-grid">
-              <label className="field">
-                Số câu hỏi
-                <input
-                  type="number"
-                  min={4}
-                  max={100}
-                  value={count}
-                  onChange={(e) => setCount(Number(e.target.value))}
-                />
-                <span className="field-help">Từ 4 đến 100 câu, tùy nội dung tài liệu.</span>
-              </label>
-              <label className="field">
-                Độ khó
-                <select
-                  value={difficulty}
-                  onChange={(e) => setDifficulty(e.target.value as typeof difficulty)}
-                >
-                  <option value="mixed">Kết hợp các mức độ</option>
-                  <option value="easy">Cơ bản</option>
-                  <option value="medium">Vừa sức</option>
-                  <option value="hard">Nâng cao</option>
-                </select>
-              </label>
-            </div>
             <label className="field">
-              Cách tạo câu hỏi
-              <select value={mode} onChange={(e) => setMode(e.target.value as typeof mode)}>
-                <option value="generate">Tạo câu hỏi từ nội dung tài liệu</option>
-                <option value="extract">Chuyển câu trắc nghiệm có sẵn thành bộ đề</option>
+              Cách tạo bộ đề
+              <select
+                aria-label="Cách tạo bộ đề"
+                value={method}
+                onChange={(e) => setMethod(e.target.value as typeof method)}
+              >
+                <option value="offline">Không cần key — chuyển đề trắc nghiệm có sẵn</option>
+                <option value="ai">Dùng Gemini — tạo hoặc trích câu hỏi bằng AI</option>
               </select>
             </label>
+            {method === 'ai' && (
+              <>
+                <div className="form-grid">
+                  <label className="field">
+                    Số câu hỏi
+                    <input
+                      type="number"
+                      min={4}
+                      max={100}
+                      value={count}
+                      onChange={(e) => setCount(Number(e.target.value))}
+                    />
+                    <span className="field-help">Từ 4 đến 100 câu, tùy nội dung tài liệu.</span>
+                  </label>
+                  <label className="field">
+                    Độ khó
+                    <select
+                      value={difficulty}
+                      onChange={(e) => setDifficulty(e.target.value as typeof difficulty)}
+                    >
+                      <option value="mixed">Kết hợp các mức độ</option>
+                      <option value="easy">Cơ bản</option>
+                      <option value="medium">Vừa sức</option>
+                      <option value="hard">Nâng cao</option>
+                    </select>
+                  </label>
+                </div>
+                <label className="field">
+                  Cách tạo câu hỏi
+                  <select value={mode} onChange={(e) => setMode(e.target.value as typeof mode)}>
+                    <option value="generate">Tạo câu hỏi từ nội dung tài liệu</option>
+                    <option value="extract">Chuyển câu trắc nghiệm có sẵn thành bộ đề</option>
+                  </select>
+                </label>
+              </>
+            )}
           </section>
           <div className="privacy-line">
             <ShieldCheck size={18} />
             <p>
-              Nội dung văn bản sẽ được gửi trực tiếp đến Google bằng API key của bạn. Bộ đề được lưu
-              trên máy.
+              {method === 'offline'
+                ? 'Chế độ này và OCR chạy trên máy, không cần API key và không gửi tài liệu đến Google. Cần đề có sẵn câu hỏi và lựa chọn A/B/C/D.'
+                : 'Nội dung văn bản sẽ được gửi trực tiếp đến Google bằng API key của bạn. Bộ đề được lưu trên máy.'}
             </p>
           </div>
-          {!state.keys.length ? (
+          {method === 'offline' ? (
+            <>
+              <div className="create-footer">
+                <span>
+                  <ShieldCheck size={16} />
+                  Không cần API key · OCR offline
+                </span>
+                <Button
+                  disabled={!!busy || !document || !title.trim()}
+                  onClick={() =>
+                    task('Đang chuyển đề có sẵn…', async () =>
+                      setDraft(await api.extractOffline(document!.id)),
+                    )
+                  }
+                >
+                  Đọc câu hỏi có sẵn <ArrowRight size={17} />
+                </Button>
+              </div>
+              {draft && (
+                <OfflineReview
+                  draft={draft}
+                  setDraft={setDraft}
+                  busy={busy}
+                  onSave={(questions) =>
+                    task('Đang lưu bộ đề…', async () => {
+                      const result = await api.saveOffline({
+                        documentId: document!.id,
+                        title,
+                        questions,
+                      });
+                      setState(result.state);
+                      openDeck(result.deckId);
+                    })
+                  }
+                />
+              )}
+            </>
+          ) : !state.keys.length ? (
             <div className="notice">
               <KeyRound size={20} />
               <div>
-                <strong>Thêm API key để bắt đầu</strong>
-                <p>Bạn dùng key của mình từ Google AI Studio.</p>
+                <strong>Tạo đề bằng Gemini cần API key</strong>
+                <p>
+                  Làm bộ đề đã lưu, nhập bộ đề và thử đề mẫu đều không cần key. Key chỉ dùng khi gọi
+                  AI.
+                </p>
               </div>
               <Button variant="secondary" onClick={settings}>
                 Cài đặt AI <ArrowRight size={16} />
@@ -983,6 +1069,153 @@ function CreateView({
     </div>
   );
 }
+function OfflineReview({
+  draft,
+  setDraft,
+  busy,
+  onSave,
+}: {
+  draft: { questions: OfflineQuestion[]; warnings: string[] };
+  setDraft: (draft: { questions: OfflineQuestion[]; warnings: string[] }) => void;
+  busy: string;
+  onSave: (questions: Question[]) => Promise<unknown>;
+}) {
+  const [confirmed, setConfirmed] = useState(false);
+  const missing = draft.questions.filter((q) => q.answerIndex === null).length;
+  const invalid = draft.questions.some(
+    (q) =>
+      !q.text.trim() ||
+      q.options.some((o) => !o.trim()) ||
+      new Set(q.options.map((o) => o.trim().toLocaleLowerCase())).size !== 4,
+  );
+  const change = (index: number, patch: Partial<OfflineQuestion>) => {
+    setConfirmed(false);
+    setDraft({
+      ...draft,
+      questions: draft.questions.map((q, i) => (i === index ? { ...q, ...patch } : q)),
+    });
+  };
+  return (
+    <section className="panel offline-review">
+      <div className="section-heading">
+        <h2>Kiểm tra đề trước khi lưu</h2>
+        <span className="count-label">
+          {draft.questions.length} câu · {missing} thiếu đáp án
+        </span>
+      </div>
+      <div className="notice warning">
+        <FileText size={18} />
+        <div>
+          {draft.warnings.map((warning, i) => (
+            <p key={i}>{warning}</p>
+          ))}
+          <p>
+            Không có đáp án gốc thì ứng dụng để trống. Bạn cần chọn đáp án sau khi đối chiếu tài
+            liệu. OCR có thể đọc sai chữ và ký hiệu.
+          </p>
+        </div>
+      </div>
+      {draft.questions.map((q, index) => (
+        <details
+          key={q.id}
+          className="question-preview"
+          open={q.answerIndex === null ? true : undefined}
+        >
+          <summary>
+            <span className="question-number">{index + 1}</span>
+            <span>
+              {q.text}
+              {q.answerIndex === null && <small className="review-tag">Chưa có đáp án đúng</small>}
+            </span>
+            <ChevronDown size={16} />
+          </summary>
+          <div className="question-preview-body">
+            <label className="field">
+              Nội dung câu {index + 1}
+              <textarea
+                maxLength={5000}
+                value={q.text}
+                rows={2}
+                onChange={(e) => change(index, { text: e.target.value })}
+              />
+            </label>
+            {q.options.map((option, i) => (
+              <label className="field" key={i}>
+                Lựa chọn {letters[i]}
+                <input
+                  maxLength={2000}
+                  value={option}
+                  onChange={(e) =>
+                    change(index, {
+                      options: q.options.map((o, j) => (j === i ? e.target.value : o)),
+                    })
+                  }
+                />
+              </label>
+            ))}
+            <label className="field">
+              Đáp án đúng câu {index + 1}
+              <select
+                aria-label={`Đáp án đúng câu ${index + 1}`}
+                value={q.answerIndex ?? ''}
+                onChange={(e) =>
+                  change(index, {
+                    answerIndex: e.target.value === '' ? null : Number(e.target.value),
+                  })
+                }
+              >
+                <option value="">Chọn sau khi kiểm tra tài liệu</option>
+                {letters.map((letter, i) => (
+                  <option key={i} value={i}>
+                    {letter}. {q.options[i]}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <Source question={{ ...q, answerIndex: q.answerIndex ?? 0 }} />
+            <Button
+              variant="ghost"
+              onClick={() => {
+                setConfirmed(false);
+                setDraft({ ...draft, questions: draft.questions.filter((_, i) => i !== index) });
+              }}
+            >
+              <Trash2 size={15} />
+              Bỏ câu này
+            </Button>
+          </div>
+        </details>
+      ))}
+      {!!draft.questions.length && (
+        <>
+          <label className="checkbox-label">
+            <input
+              type="checkbox"
+              checked={confirmed}
+              onChange={(e) => setConfirmed(e.target.checked)}
+            />
+            Tôi đã đối chiếu câu hỏi và đáp án với tài liệu gốc
+          </label>
+          <Button
+            disabled={!!busy || !!missing || invalid || !confirmed}
+            onClick={() =>
+              void onSave(
+                draft.questions.map((q) => ({
+                  ...q,
+                  answerIndex: q.answerIndex!,
+                  needsReview: false,
+                })),
+              )
+            }
+          >
+            <Check size={16} />
+            Lưu bộ đề đã kiểm tra
+          </Button>
+        </>
+      )}
+    </section>
+  );
+}
 function SettingsView({
   state,
   setState,
@@ -994,6 +1227,7 @@ function SettingsView({
   const [project, setProject] = useState('');
   const [model, setModel] = useState(state.settings.model);
   const [models, setModels] = useState<string[]>([]);
+  const parsed = parseApiKeys(text);
   return (
     <div className="narrow-page">
       <div className="eyebrow">AI CỦA BẠN, KEY CỦA BẠN</div>
@@ -1005,11 +1239,13 @@ function SettingsView({
             <KeyRound size={20} />
             API key của bạn
           </h2>
-          <span className="count-label">{state.keys.length}/50</span>
+          <span className="count-label" data-testid="saved-key-count">
+            Đã lưu {state.keys.length}/{MAX_KEYS} key
+          </span>
         </div>
         <p className="muted">
-          Lấy key tại <span className="selectable">aistudio.google.com/apikey</span>. Dán mỗi key
-          trên một dòng.
+          Dán cả danh sách từ Google AI Studio: ngăn cách bằng dấu phẩy, xuống dòng hoặc dạng
+          [key1,key2,…]. Hỗ trợ key AIza và AQ.
         </p>
         <Button
           variant="ghost"
@@ -1017,19 +1253,53 @@ function SettingsView({
         >
           Mở Google AI Studio <ArrowUpRight size={15} />
         </Button>
-        <label className="field">
-          API key
+        <div className="field">
+          <label htmlFor="api-key-input">API key</label>
+          <span className="key-paste-tools">
+            <Button
+              variant="secondary"
+              disabled={!!busy}
+              onClick={() =>
+                task('Đang dán danh sách…', async () => setText(await api.pasteApiKeys()))
+              }
+            >
+              <ClipboardPaste size={15} />
+              Dán danh sách
+            </Button>
+            {!!text && (
+              <Button variant="ghost" onClick={() => setText('')}>
+                Xóa nội dung
+              </Button>
+            )}
+          </span>
           <textarea
+            id="api-key-input"
             className="key-input"
             aria-label="API key"
             autoComplete="off"
             spellCheck={false}
-            placeholder="AIza…"
+            placeholder="[AQ.…, AQ.…, AIza…] hoặc mỗi key một dòng"
+            maxLength={MAX_KEY_INPUT}
             rows={4}
             value={text}
             onChange={(e) => setText(e.target.value)}
           />
-        </label>
+          <span
+            className={`key-input-summary ${parsed.invalidPositions.length ? 'has-error' : ''}`}
+            data-testid="key-input-summary"
+            role="status"
+            aria-live="polite"
+          >
+            Nhận diện {parsed.keys.length} key
+            {parsed.duplicates ? ` · ${parsed.duplicates} key trùng trong danh sách` : ''}
+            {parsed.invalidPositions.length
+              ? ` · ${parsed.invalidPositions.length} mục chưa đúng định dạng (vị trí ${parsed.invalidPositions.slice(0, 6).join(', ')})`
+              : ''}
+          </span>
+          <span className="field-help">
+            Đây là kiểm tra định dạng. Bấm “Kiểm tra” sau khi lưu để kiểm tra kết nối Google.
+          </span>
+        </div>
         <label className="field">
           Nhóm project <span className="optional">(không bắt buộc)</span>
           <input
@@ -1043,17 +1313,25 @@ function SettingsView({
           </span>
         </label>
         <Button
-          disabled={!!busy || !text.trim() || state.job?.status === 'running'}
+          disabled={
+            !!busy ||
+            !parsed.keys.length ||
+            !!parsed.invalidPositions.length ||
+            state.job?.status === 'running'
+          }
           onClick={() =>
             task('Đang lưu key…', async () => {
-              setState(await api.addKeys({ text, project }));
+              const result = await api.addKeys({ text, project });
+              setState(result.state);
               setText('');
-              inform('Đã lưu API key được mã hóa trên máy.');
+              inform(
+                `Đã thêm ${result.added} key; tổng ${result.state.keys.length} key đã lưu.${result.duplicates ? ` Bỏ qua ${result.duplicates} key trùng.` : ''}`,
+              );
             })
           }
         >
           <Plus size={17} />
-          Thêm key
+          {parsed.keys.length ? `Thêm ${parsed.keys.length} key` : 'Thêm key'}
         </Button>
         <div className="key-list">
           {state.keys.map((key) => (

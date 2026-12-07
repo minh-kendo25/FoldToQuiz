@@ -1,4 +1,4 @@
-import { app, BrowserWindow, dialog, ipcMain, Menu, safeStorage, shell } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain, Menu, safeStorage, shell, clipboard } from 'electron';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { randomUUID } from 'node:crypto';
@@ -8,6 +8,7 @@ import {
   deckSchema,
   generationOptionsSchema,
   settingsSchema,
+  questionSchema,
   type DocumentData,
   type Job,
 } from '../shared/model.js';
@@ -15,6 +16,8 @@ import { Store } from './store.js';
 import { Gemini } from './gemini.js';
 import { parseDocument } from './parsers.js';
 import { allocateChunks, demoDeck, splitSources, validateGenerated } from './quiz.js';
+import { MAX_KEY_INPUT, prepareKeyImport } from '../shared/api-keys.js';
+import { extractOffline } from './offline-quiz.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 // An explicit data directory also allows packaged desktop tests to stay isolated.
@@ -28,6 +31,26 @@ let controller: AbortController | null = null;
 let activeRun: Promise<void> | null = null;
 const documents = new Map<string, DocumentData>();
 const idSchema = z.string().min(1).max(100);
+let documentController: AbortController | null = null;
+async function readDocument(file: string) {
+  if (documentController)
+    throw new Error('Đang đọc một tài liệu khác. Hãy đợi hoặc dừng đọc trước.');
+  documentController = new AbortController();
+  try {
+    const doc = await parseDocument(file, {
+      signal: documentController.signal,
+      onProgress: (message) => {
+        if (!window.isDestroyed()) window.webContents.send('document:progress', message);
+      },
+    });
+    documents.clear();
+    documents.set(doc.id, doc);
+    return doc;
+  } finally {
+    documentController = null;
+    if (!window.isDestroyed()) window.webContents.send('document:progress', '');
+  }
+}
 async function decryptKey(encrypted: string) {
   try {
     const decrypted = await safeStorage.decryptStringAsync(Buffer.from(encrypted, 'base64'));
@@ -142,6 +165,12 @@ function register() {
   }
   handle('state', () => store.state());
   handle('settings:ai-studio', () => shell.openExternal('https://aistudio.google.com/apikey'));
+  handle('keys:paste', async () => {
+    const text = await clipboard.readText();
+    if (text.length > MAX_KEY_INPUT)
+      throw new Error('Danh sách quá dài. Hãy dán tối đa 50 key mỗi lần.');
+    return text;
+  });
   handle('document:choose', async () => {
     const result = await dialog.showOpenDialog(window, {
       title: 'Chọn tài liệu ôn tập',
@@ -149,53 +178,68 @@ function register() {
       filters: [{ name: 'Tài liệu', extensions: ['pdf', 'docx', 'pptx', 'txt'] }],
     });
     if (result.canceled) return null;
-    const doc = await parseDocument(result.filePaths[0]);
-    documents.clear();
-    documents.set(doc.id, doc);
-    return doc;
+    return readDocument(result.filePaths[0]);
   });
   handle('document:drop', async (input) => {
     const file = z.string().min(1).parse(input);
-    const doc = await parseDocument(file);
-    documents.clear();
-    documents.set(doc.id, doc);
-    return doc;
+    return readDocument(file);
+  });
+  handle('document:cancel', () => {
+    documentController?.abort();
+  });
+  handle('offline:extract', (input) => {
+    const doc = documents.get(idSchema.parse(input));
+    if (!doc) throw new Error('Chọn lại tài liệu trước.');
+    return extractOffline(doc);
+  });
+  handle('offline:save', async (input) => {
+    const value = z
+      .object({
+        documentId: idSchema,
+        title: z.string().trim().min(1).max(160),
+        questions: z.array(questionSchema).min(1).max(500),
+      })
+      .parse(input);
+    const doc = documents.get(value.documentId);
+    if (!doc) throw new Error('Chọn lại tài liệu trước.');
+    const deck = deckSchema.parse({
+      id: randomUUID(),
+      title: value.title,
+      createdAt: new Date().toISOString(),
+      fileName: doc.fileName,
+      questions: value.questions,
+      results: {},
+      session: null,
+    });
+    store.data.decks.unshift(deck);
+    await store.save();
+    return { state: store.state(), deckId: deck.id };
   });
   handle('keys:add', async (input) => {
     if (activeRun) throw new Error('Tạm dừng tạo đề trước khi sửa API key.');
     const value = z
-      .object({ text: z.string().max(30000), project: z.string().trim().max(100) })
+      .object({ text: z.string().max(MAX_KEY_INPUT), project: z.string().trim().max(100) })
       .parse(input);
     if (!(await safeStorage.isAsyncEncryptionAvailable()))
       throw new Error('Windows chưa cung cấp mã hóa an toàn. Không lưu key dưới dạng văn bản.');
-    const keys = [
-      ...new Set(
-        value.text
-          .split(/\r?\n/)
-          .map((k) => k.trim())
-          .filter(Boolean),
-      ),
-    ];
-    if (!keys.length || keys.some((k) => !/^AIza[\w-]{25,150}$/.test(k)))
-      throw new Error('Dán API key Google hợp lệ, mỗi dòng một key.');
-    if (store.data.keys.length + keys.length > 50) throw new Error('Tối đa 50 key.');
-    const existing = new Set(
+    const { keys, duplicates } = prepareKeyImport(
+      value.text,
       await Promise.all(store.data.keys.map((k) => decryptKey(k.encrypted))),
     );
-    let serial = store.data.keys.length;
-    for (const key of keys)
-      if (!existing.has(key)) {
-        store.data.keys.push({
-          id: randomUUID(),
-          label: `Key ${++serial} · …${key.slice(-4)}`,
-          project: value.project,
-          status: 'ready',
-          encrypted: (await safeStorage.encryptStringAsync(key)).toString('base64'),
-        });
-        existing.add(key);
-      }
+    const newKeys = [];
+    for (const key of keys) {
+      const id = randomUUID();
+      newKeys.push({
+        id,
+        label: `Key ${id.slice(0, 4)} · …${key.slice(-4)}`,
+        project: value.project,
+        status: 'ready' as const,
+        encrypted: (await safeStorage.encryptStringAsync(key)).toString('base64'),
+      });
+    }
+    store.data.keys.push(...newKeys);
     await store.save();
-    return store.state();
+    return { state: store.state(), added: keys.length, duplicates };
   });
   handle('keys:remove', async (input) => {
     if (activeRun) throw new Error('Tạm dừng tạo đề trước khi xóa key.');
@@ -376,5 +420,9 @@ app.whenReady().then(async () => {
     );
     app.quit();
   }
+});
+app.on('before-quit', () => {
+  documentController?.abort();
+  controller?.abort();
 });
 app.on('window-all-closed', () => app.quit());

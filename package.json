@@ -1,6 +1,6 @@
 {
   "name": "note2quiz",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Turn study materials into interactive quizzes with your own Gemini API key.",
   "private": true,
   "type": "module",
@@ -28,9 +28,14 @@
     "files": [
       "dist/**",
       "dist-electron/**",
+      "resources/ocr/**",
       "package.json"
     ],
     "asar": true,
+    "asarUnpack": [
+      "node_modules/**",
+      "resources/ocr/**"
+    ],
     "win": {
       "target": "nsis",
       "signAndEditExecutable": true,
@@ -47,6 +52,7 @@
     "artifactName": "Note2Quiz-${version}-${arch}-setup.${ext}"
   },
   "dependencies": {
+    "@napi-rs/canvas": "^1.2.1",
     "adm-zip": "^0.6.1",
     "fast-xml-parser": "^5.12.1",
     "lucide-react": "^1.88.0",
@@ -54,6 +60,7 @@
     "pdfjs-dist": "^6.5.438",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
+    "tesseract.js": "^7.0.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {

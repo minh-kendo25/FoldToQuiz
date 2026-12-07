@@ -11,6 +11,7 @@ export const questionSchema = z.object({
   needsReview: z.boolean(),
 });
 export type Question = z.infer<typeof questionSchema>;
+export type OfflineQuestion = Omit<Question, 'answerIndex'> & { answerIndex: number | null };
 export const sessionSchema = z.object({
   mode: z.enum(['practice', 'exam', 'wrong']),
   questionIds: z.array(z.string()).max(500),
@@ -84,10 +85,22 @@ export type AppState = { decks: Deck[]; settings: Settings; keys: KeyInfo[]; job
 export type Progress = { jobId: string; completed: number; total: number; message: string };
 export interface DesktopAPI {
   openAiStudio(): Promise<void>;
+  pasteApiKeys(): Promise<string>;
   state(): Promise<AppState>;
   chooseDocument(): Promise<DocumentData | null>;
+  cancelDocument(): Promise<void>;
+  onDocumentProgress(callback: (message: string) => void): () => void;
+  extractOffline(documentId: string): Promise<{ questions: OfflineQuestion[]; warnings: string[] }>;
+  saveOffline(input: {
+    documentId: string;
+    title: string;
+    questions: Question[];
+  }): Promise<{ state: AppState; deckId: string }>;
   importDropped(file: File): Promise<DocumentData>;
-  addKeys(input: { text: string; project: string }): Promise<AppState>;
+  addKeys(input: {
+    text: string;
+    project: string;
+  }): Promise<{ state: AppState; added: number; duplicates: number }>;
   removeKey(id: string): Promise<AppState>;
   checkKey(id: string): Promise<{ message: string; models: string[] }>;
   saveSettings(settings: Settings): Promise<AppState>;

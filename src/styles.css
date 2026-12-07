@@ -1069,6 +1069,20 @@ main {
   user-select: all;
   color: #5a8f7b;
 }
+.key-paste-tools {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.key-input-summary {
+  font-size: 12px;
+  color: #258375;
+  font-weight: 500;
+  line-height: 1.7;
+}
+.key-input-summary.has-error {
+  color: #a46360;
+}
 .key-input {
   -webkit-text-security: disc;
   font-family: monospace;

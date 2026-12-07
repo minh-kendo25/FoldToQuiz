@@ -8,6 +8,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { PDFDocument, StandardFonts } from 'pdf-lib';
+import { createCanvas } from '@napi-rs/canvas';
 
 const root = path.resolve(import.meta.dirname, '..');
 const profile = path.join(root, 'work', 'smoke-' + randomUUID());
@@ -93,16 +94,87 @@ try {
   await page.getByRole('button', { name: 'Xem kết quả', exact: true }).click();
   await expect(page.locator('.result-score')).toContainText('1');
   await page.screenshot({ path: path.join(screenshots, '03-results.png'), fullPage: true });
+  // Read an image-only PDF and save a quiz without any API key. Missing answers stay blank.
+  const scannedCanvas = createCanvas(1400, 900);
+  const scannedContext = scannedCanvas.getContext('2d');
+  scannedContext.fillStyle = 'white';
+  scannedContext.fillRect(0, 0, 1400, 900);
+  scannedContext.fillStyle = 'black';
+  scannedContext.font = '30px Arial';
+  [
+    'Question 1. Which gas is produced by photosynthesis?',
+    'A. Oxygen',
+    'B. Nitrogen',
+    'C. Helium',
+    'D. Neon',
+    'Answer: A',
+    'Question 2. Which is an even number?',
+    'A. One',
+    'B. Two',
+    'C. Three',
+    'D. Five',
+  ].forEach((line, i) => scannedContext.fillText(line, 40, 65 + i * 70));
+  const scanPdf = await PDFDocument.create();
+  const scanImage = await scanPdf.embedPng(scannedCanvas.toBuffer('image/png'));
+  scanPdf.addPage([700, 450]).drawImage(scanImage, { x: 0, y: 0, width: 700, height: 450 });
+  const scanPath = path.join(profile, 'scan.pdf');
+  await writeFile(scanPath, await scanPdf.save());
+  await page.getByRole('button', { name: 'Tạo bộ đề mới', exact: true }).click();
+  await chooseFile(scanPath);
+  await page.getByRole('button', { name: 'Chọn tài liệu', exact: true }).click();
+  await expect(page.locator('.drop-zone')).toContainText('scan.pdf', { timeout: 30000 });
+  await page.getByRole('button', { name: 'Đọc câu hỏi có sẵn', exact: true }).click();
+  await expect(page.locator('.offline-review')).toContainText('2 câu · 1 thiếu đáp án');
+  await expect(
+    page.getByRole('button', { name: 'Lưu bộ đề đã kiểm tra', exact: true }),
+  ).toBeDisabled();
+  await page.getByRole('combobox', { name: 'Đáp án đúng câu 2', exact: true }).selectOption('1');
+  await page
+    .getByRole('checkbox', { name: 'Tôi đã đối chiếu câu hỏi và đáp án với tài liệu gốc' })
+    .check();
+  await page.getByRole('button', { name: 'Lưu bộ đề đã kiểm tra', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'scan', exact: true })).toBeVisible();
+  assertEqual((await state()).keys.length, 0, 'offline import requires no API keys');
   // Use fake keys and an in-process fake Gemini response; no external API requests.
   await page.getByRole('button', { name: 'Cài đặt AI', exact: true }).click();
+  const fakeKeys = Array.from(
+    { length: 12 },
+    (_, i) => 'AQ.' + `synthetic-test-${i}-`.padEnd(50, 'x'),
+  );
+  await application.evaluate(
+    ({ clipboard }, value) => {
+      clipboard.readText = async () => value;
+    },
+    `[${fakeKeys.join(',')}]`,
+  );
+  await page.getByRole('button', { name: 'Dán danh sách', exact: true }).click();
+  await expect(page.getByTestId('key-input-summary')).toContainText('Nhận diện 12 key');
+  await page.getByRole('textbox', { name: /Nhóm project/ }).fill('smoke-test');
+  await page.getByRole('button', { name: 'Thêm 12 key', exact: true }).click();
+  await expect(page.locator('.key-row')).toHaveCount(12);
+  await expect(page.getByTestId('saved-key-count')).toHaveText('Đã lưu 12/50 key');
+  await page
+    .getByRole('textbox', { name: 'API key', exact: true })
+    .fill(`[${fakeKeys[0]},${fakeKeys[1]},${fakeKeys[0]}]`);
+  await expect(page.getByTestId('key-input-summary')).toContainText(
+    'Nhận diện 2 key · 1 key trùng',
+  );
+  await page.getByRole('button', { name: 'Thêm 2 key', exact: true }).click();
+  await expect(page.locator('.key-row')).toHaveCount(12);
+  await page
+    .getByRole('textbox', { name: 'API key', exact: true })
+    .fill(`[${fakeKeys[0]},invalid-entry]`);
+  await expect(page.getByTestId('key-input-summary')).toContainText('1 mục chưa đúng định dạng');
+  await expect(page.getByRole('button', { name: 'Thêm 1 key', exact: true })).toBeDisabled();
   const fakeKey = 'AIza' + 'a'.repeat(35);
   await page.getByRole('textbox', { name: 'API key', exact: true }).fill(fakeKey);
-  await page.getByRole('textbox', { name: /Nhóm project/ }).fill('smoke-test');
-  await page.getByRole('button', { name: 'Thêm key', exact: true }).click();
-  await expect(page.locator('.key-row')).toHaveCount(1);
+  await page.getByRole('button', { name: 'Thêm 1 key', exact: true }).click();
+  await expect(page.locator('.key-row')).toHaveCount(13);
   const saved = await readFile(path.join(profile, 'library.json'), 'utf8');
-  if (saved.includes(fakeKey)) throw new Error('Plaintext API key leaked to disk');
-  if (JSON.stringify(await state()).includes(fakeKey))
+  if ([fakeKey, ...fakeKeys].some((key) => saved.includes(key)))
+    throw new Error('Plaintext API key leaked to disk');
+  const renderedState = JSON.stringify(await state());
+  if ([fakeKey, ...fakeKeys].some((key) => renderedState.includes(key)))
     throw new Error('Plaintext API key leaked to renderer state');
   await application.evaluate(() => {
     globalThis.fetch = async () =>
@@ -147,11 +219,12 @@ try {
   const pdfPath = path.join(profile, 'lesson.pdf');
   await writeFile(pdfPath, await pdf.save());
   await chooseFile(pdfPath);
-  await page.getByRole('button', { name: 'Chọn tài liệu', exact: true }).click();
+  await page.getByRole('button', { name: /^Chọn tài liệu(?: khác)?$/ }).click();
   await expect(page.locator('.drop-zone')).toContainText('lesson.pdf');
   await chooseFile(file);
   await page.getByRole('button', { name: 'Chọn tài liệu khác', exact: true }).click();
   await expect(page.locator('.drop-zone')).toContainText('lesson.txt');
+  await page.getByRole('combobox', { name: 'Cách tạo bộ đề', exact: true }).selectOption('ai');
   await page.getByRole('spinbutton', { name: 'Số câu hỏi' }).fill('4');
   await page.screenshot({ path: path.join(screenshots, '05-create.png'), fullPage: true });
   await page.getByRole('button', { name: 'Tạo câu hỏi', exact: true }).click();
@@ -183,7 +256,7 @@ try {
     .click();
   await chooseFile(exported);
   await page.getByRole('button', { name: 'Nhập bộ đề', exact: true }).click();
-  await expect(page.locator('.deck-card')).toHaveCount(3);
+  await expect(page.locator('.deck-card')).toHaveCount(4);
   await page.screenshot({ path: path.join(screenshots, '06-library.png'), fullPage: true });
   // Exercise HTTP 429 -> saved paused job -> restart -> resume without redoing completed work.
   await application.evaluate(() => {
@@ -193,6 +266,7 @@ try {
   await chooseFile(file);
   await page.getByRole('button', { name: 'Tạo bộ đề mới', exact: true }).click();
   await page.getByRole('button', { name: 'Chọn tài liệu khác', exact: true }).click();
+  await page.getByRole('combobox', { name: 'Cách tạo bộ đề', exact: true }).selectOption('ai');
   await page.getByRole('button', { name: 'Tạo câu hỏi', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Phiên tạo đề đã tạm dừng' })).toBeVisible({
     timeout: 15000,
@@ -255,7 +329,7 @@ try {
   assertEqual(overflow, false, 'minimum-size layout');
   if (errors.length) throw new Error('Renderer errors: ' + errors.join('; '));
   console.log(
-    'PASS: desktop navigation, practice, exam, wrong review, persistence, encrypted key, generation, export/import, quota pause/resume, minimum-size layout.',
+    'PASS: desktop navigation, practice, exam, wrong review, persistence, real PDF OCR, offline quiz with missing-answer review, bulk AQ key paste and counts, encrypted keys, generation, export/import, quota pause/resume, minimum-size layout.',
   );
   console.log('Screenshots: ' + screenshots);
 } catch (error) {

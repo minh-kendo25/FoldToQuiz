@@ -1,9 +1,11 @@
 import { readFile, stat } from 'node:fs/promises';
 import path from 'node:path';
-import { randomUUID } from 'node:crypto';
+import { randomUUID, createHash } from 'node:crypto';
 import mammoth from 'mammoth';
 import AdmZip from 'adm-zip';
 import { XMLParser } from 'fast-xml-parser';
+import { createCanvas } from '@napi-rs/canvas';
+import { LocalOCR, type ReadOptions } from './ocr.js';
 import type { DocumentData, SourceUnit } from '../shared/model.js';
 
 const MAX_FILE = 40 * 1024 * 1024;
@@ -28,7 +30,23 @@ function xmlText(node: unknown): string[] {
   }
   return out;
 }
-export async function parseDocument(filePath: string): Promise<DocumentData> {
+export async function parseDocument(
+  filePath: string,
+  options: ReadOptions = {},
+): Promise<DocumentData> {
+  const ocr = new LocalOCR(options);
+  try {
+    return await parseContent(filePath, options, ocr);
+  } finally {
+    await ocr.close();
+  }
+}
+async function parseContent(
+  filePath: string,
+  options: ReadOptions,
+  ocr: LocalOCR,
+): Promise<DocumentData> {
+  options.signal?.throwIfAborted();
   const ext = path.extname(filePath).toLowerCase();
   if (!['.pdf', '.docx', '.pptx', '.txt'].includes(ext))
     throw new Error(
@@ -39,22 +57,61 @@ export async function parseDocument(filePath: string): Promise<DocumentData> {
   const buffer = await readFile(filePath);
   let units: SourceUnit[] = [];
   const warnings: string[] = [];
+  let ocrCount = 0;
+  const recognize = async (image: Buffer, label: string) => {
+    if (++ocrCount > 80)
+      throw new Error('Mỗi tài liệu tối đa 80 trang/ảnh OCR. Hãy chia tài liệu nhỏ hơn.');
+    const result = await ocr.recognize(image, label);
+    if (result.confidence < 65 && result.text)
+      warnings.push(`${label}: chữ nhận dạng có thể chưa chính xác. Hãy đối chiếu ảnh gốc.`);
+    return result.text;
+  };
   if (ext === '.pdf') {
-    const { getDocument } = await import('pdfjs-dist/legacy/build/pdf.mjs');
+    const { getDocument, OPS } = await import('pdfjs-dist/legacy/build/pdf.mjs');
     const task = getDocument({ data: new Uint8Array(buffer), useSystemFonts: true });
     const doc = await task.promise;
     try {
       if (doc.numPages > 400) throw new Error('PDF tối đa 400 trang. Hãy chọn phần cần ôn.');
       let length = 0;
       for (let i = 1; i <= doc.numPages; i++) {
+        options.signal?.throwIfAborted();
+        options.onProgress?.(`Đang đọc PDF · trang ${i}/${doc.numPages}`);
         const page = await doc.getPage(i);
         const content = await page.getTextContent();
-        const text = content.items
+        let text = content.items
           .map((item) => ('str' in item ? item.str + (item.hasEOL ? '\n' : ' ') : ''))
           .join('')
           .trim();
-        if (text) units.push({ label: `Trang ${i}`, text });
-        else warnings.push(`Trang ${i} không có văn bản đọc được (có thể là ảnh scan).`);
+        let usedOCR = false;
+        const imageOperators = new Set([
+          OPS.paintImageXObject,
+          OPS.paintInlineImageXObject,
+          OPS.paintImageMaskXObject,
+        ]);
+        const hasImage =
+          text.length < 80 &&
+          (await page.getOperatorList()).fnArray.some((op) => imageOperators.has(op));
+        if (hasImage) {
+          const initial = page.getViewport({ scale: 1 });
+          const scale = Math.min(2.2, Math.sqrt(4_000_000 / (initial.width * initial.height)));
+          const viewport = page.getViewport({ scale });
+          const canvas = createCanvas(Math.ceil(viewport.width), Math.ceil(viewport.height));
+          await page.render({
+            canvas: canvas as any,
+            canvasContext: canvas.getContext('2d') as any,
+            viewport,
+          }).promise;
+          const recognized = await recognize(
+            canvas.toBuffer('image/png'),
+            `Trang ${i}/${doc.numPages}`,
+          );
+          if (recognized.length > text.length) {
+            text = recognized;
+            usedOCR = true;
+          }
+        }
+        if (text) units.push({ label: `Trang ${i}${usedOCR ? ' · OCR' : ''}`, text });
+        else warnings.push(`Trang ${i} không nhận dạng được chữ.`);
         length += text.length;
         if (length > MAX_TEXT)
           throw new Error('Tài liệu có quá nhiều nội dung. Hãy chia nhỏ trước khi nhập.');
@@ -121,7 +178,6 @@ export async function parseDocument(filePath: string): Promise<DocumentData> {
       if (text) units.push({ label: `Slide ${i + 1}`, text });
       else warnings.push(`Slide ${i + 1} không có văn bản đọc được.`);
     }
-    warnings.push('Chỉ lấy phần chữ trên slide; hình ảnh và biểu đồ chưa được nhận dạng.');
   } else {
     units = [
       {
@@ -133,11 +189,48 @@ export async function parseDocument(filePath: string): Promise<DocumentData> {
       },
     ];
   }
+  if (ext === '.docx' || ext === '.pptx') {
+    const zip = inspectZip(buffer);
+    const prefix = ext === '.docx' ? 'word' : 'ppt';
+    const images = zip
+      .getEntries()
+      .filter((entry) =>
+        new RegExp(`^${prefix}/media/[^/]+\\.(?:png|jpe?g|bmp|tiff?|webp)$`, 'i').test(
+          entry.entryName,
+        ),
+      );
+    const seen = new Set<string>();
+    for (const [index, entry] of images.entries()) {
+      options.signal?.throwIfAborted();
+      const label = `Ảnh ${index + 1} trong ${ext === '.docx' ? 'Word' : 'PowerPoint'} · OCR`;
+      const image = entry.getData();
+      const fingerprint = createHash('sha256').update(image).digest('hex');
+      if (seen.has(fingerprint)) continue;
+      seen.add(fingerprint);
+      let text: string;
+      try {
+        text = await recognize(image, label);
+      } catch (error) {
+        if (options.signal?.aborted || ocrCount > 80) throw error;
+        warnings.push(`${label}: không đọc được ảnh này.`);
+        continue;
+      }
+      if (text) units.push({ label, text });
+    }
+    if (images.length)
+      warnings.push(
+        'Văn bản OCR từ ảnh Office được thêm sau phần chữ. Ảnh có thể là logo/biểu đồ; hãy kiểm tra thứ tự và công thức.',
+      );
+  }
+  if (ocrCount)
+    warnings.push(
+      `Đã OCR ${ocrCount} trang/ảnh trên máy. Chữ mờ, bố cục nhiều cột, chữ viết tay và công thức có thể bị đọc sai.`,
+    );
   units = units.filter((u) => u.text.trim());
   const characters = units.reduce((n, u) => n + u.text.length, 0);
   if (!characters)
     throw new Error(
-      'Không tìm thấy văn bản. PDF scan hoặc slide chỉ có ảnh cần OCR; bản này chưa hỗ trợ OCR.',
+      'Không tìm thấy văn bản sau khi đọc/OCR. Hãy dùng ảnh rõ hơn hoặc tài liệu có phần chữ.',
     );
   if (characters > MAX_TEXT)
     throw new Error('Tài liệu vượt 600.000 ký tự. Hãy chia nhỏ trước khi nhập.');

@@ -8,7 +8,7 @@ An open-source Windows desktop app that turns study materials into interactive q
 
 ## Download for Windows
 
-**[Download portable — no installation required](https://github.com/minh-kendo25/Note2Quiz/releases/latest/download/Note2Quiz-0.1.0-x64-portable.exe)** · **[Download Windows installer](https://github.com/minh-kendo25/Note2Quiz/releases/latest/download/Note2Quiz-0.1.0-x64-setup.exe)**
+**[Download portable — no installation required](https://github.com/minh-kendo25/Note2Quiz/releases/latest/download/Note2Quiz-0.2.0-x64-portable.exe)** · **[Download Windows installer](https://github.com/minh-kendo25/Note2Quiz/releases/latest/download/Note2Quiz-0.2.0-x64-setup.exe)**
 
 Windows 10/11 x64. No Node.js installation is needed for these executables. See [all releases and SHA-256 checksums](https://github.com/minh-kendo25/Note2Quiz/releases). Private repository downloads require signing in with an account that has access.
 
@@ -21,6 +21,9 @@ Open the app → **Cài đặt AI** → add your API key → **Tạo bộ đề*
 ## Features
 
 - Import text-based PDF, Word `.docx`, PowerPoint `.pptx`, and `.txt` files.
+- Local Vietnamese/English OCR for image-based PDF pages and raster images embedded in Word/PowerPoint. Language models are included; OCR requires no API key, network download, or cloud upload.
+- Extract existing numbered questions with A/B/C/D options without a key. Original answers are copied; missing answers remain blank and must be supplied before saving.
+- Paste multiple `AQ.` or `AIza` keys as `[key1,key2,…]`, JSON, comma/semicolon-separated text, or multiple lines. The UI shows detected, duplicate, invalid, and saved counts. Up to 50 distinct keys can be saved.
 - Generate questions from course notes, or extract existing multiple-choice questions.
 - Choose 4–100 questions and a difficulty level; actual output depends on the source material.
 - Check source passages labeled by page, slide, or paragraph before studying.
@@ -55,7 +58,9 @@ Windows executables are written to `release/`. Local builds are unsigned. Tests 
 
 ## Bring your own Gemini key
 
-Create a key in [Google AI Studio](https://aistudio.google.com/apikey), then open **Cài đặt AI** in Note2Quiz. Paste one key per line. Use the same project group name for keys belonging to the same Google Cloud project. Check a key to fetch available models, select a model your project can access, and save it.
+Keys are needed only for Gemini. To extract an existing quiz without a key, open **Tạo bộ đề**, import a document, and choose **Không cần key**. Review all questions and select any missing answers before saving. Generating new questions from theory requires AI.
+
+For Gemini, create a key in [Google AI Studio](https://aistudio.google.com/apikey), then open **Cài đặt AI**. Paste a whole list or use **Dán danh sách**. Use the same project group name for keys belonging to the same Google Cloud project. Check a key to fetch available models, select a model your project can access, and save it.
 
 **Gemini quotas apply per project, not per key.** Multiple keys within one project do not increase its quota. The app honors cooldowns, skips unavailable configurations, and pauses with saved progress when none can be used. It does not create keys or projects. Project grouping is user-supplied; a project cannot be inferred from the key string alone. A connection check does not prove that generation quota is available.
 
@@ -71,7 +76,10 @@ See Google's [rate limits](https://ai.google.dev/gemini-api/docs/rate-limits). F
 
 ## Current limits
 
-- No OCR, image-based questions, password-protected PDFs, or legacy `.doc`/`.ppt` support.
+- No password-protected PDFs or legacy `.doc`/`.ppt` support. OCR is limited to 80 pages/images per document; text PDFs can have up to 400 pages.
+- OCR handles raster images, not the meaning of diagrams or equations. Blurry scans, handwriting, multiple columns, EMF/WMF, OLE objects, and complex formulas may fail. Office image text is appended after the original text rather than reconstructed in its exact page/slide position.
+- PDF OCR is triggered for pages containing images and fewer than 80 extracted characters. Scans with longer corrupted text layers may need preprocessing.
+- Offline extraction recognizes common numbered A/B/C/D formats, not arbitrary document layouts. Unsupported/incomplete questions are skipped and counted. Answers must be reviewed.
 - Maximum source file: 40 MB and 600,000 extracted characters; PDFs: up to 400 pages.
 - Images, charts, complex tables, and equations can lose information during text extraction.
 - Source matching checks whether a quoted passage exists, **not whether an AI-generated answer is factually correct**. Review answers against the original document.
@@ -87,3 +95,5 @@ If Note2Quiz helps you study, a star helps others discover it.
 ## License
 
 [MIT](LICENSE).
+
+Bundled OCR language data uses the [Apache License 2.0](resources/ocr/LICENSE). See [provenance and checksums](resources/ocr/README.md).

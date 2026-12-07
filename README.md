@@ -6,18 +6,20 @@ Tiếng Việt · [English](README.en.md)
 
 Ứng dụng Windows mã nguồn mở giúp chuyển PDF, Word và PowerPoint thành bộ câu hỏi trắc nghiệm bằng Gemini, sử dụng **API key của chính bạn**. Luyện tập, thi thử và ôn lại câu sai ngay trên máy.
 
-> Phiên bản đầu: 0.1.0. Câu hỏi và đáp án do AI tạo cần được kiểm tra với tài liệu gốc.
+> Phiên bản 0.2.0: chuyển đề không cần key, OCR offline và dán nhiều key cùng lúc. Luôn đối chiếu câu hỏi và đáp án với tài liệu gốc.
 
 ## Tải ứng dụng Windows
 
-[![Tải portable — mở dùng ngay](docs/download-portable.svg)](https://github.com/minh-kendo25/Note2Quiz/releases/latest/download/Note2Quiz-0.1.0-x64-portable.exe)
-[![Tải bộ cài Windows](docs/download-setup.svg)](https://github.com/minh-kendo25/Note2Quiz/releases/latest/download/Note2Quiz-0.1.0-x64-setup.exe)
+[![Tải portable — mở dùng ngay](docs/download-portable.svg)](https://github.com/minh-kendo25/Note2Quiz/releases/latest/download/Note2Quiz-0.2.0-x64-portable.exe)
+[![Tải bộ cài Windows](docs/download-setup.svg)](https://github.com/minh-kendo25/Note2Quiz/releases/latest/download/Note2Quiz-0.2.0-x64-setup.exe)
 
 **Windows 10/11 64-bit.** Chọn **portable** để mở dùng thử mà không cần cài đặt, hoặc **bộ cài** để thêm ứng dụng và shortcut vào máy. Không cần cài Node.js khi dùng các file `.exe` này.
 
 [Xem các bản phát hành và mã SHA-256](https://github.com/minh-kendo25/Note2Quiz/releases). Nếu repo đang private, bạn cần đăng nhập GitHub bằng tài khoản có quyền truy cập để tải.
 
-Mở app → **Cài đặt AI** → thêm API key → **Tạo bộ đề**. Có sẵn bộ đề mẫu để thử giao diện không cần key. Bản đầu chưa ký số, chưa hỗ trợ PDF scan/OCR; phần Gemini đã được kiểm thử tự động bằng phản hồi giả lập, chưa xác minh bằng API key thật.
+**Không cần key:** mở **Tạo bộ đề** → thêm tài liệu → chọn **Không cần key — chuyển đề trắc nghiệm có sẵn** → đọc câu hỏi → kiểm tra/chọn đáp án → lưu. Nhập bộ đề, làm bài và đề mẫu cũng không cần key.
+
+**Dùng AI:** vào **Cài đặt AI** thêm key, sau đó chọn **Dùng Gemini** khi tạo đề. AI có thể tạo câu hỏi mới từ lý thuyết. Phần Gemini được kiểm thử tự động bằng phản hồi giả lập; chưa xác minh bằng API key thật. Các file exe chưa ký số.
 
 ![Thư viện bộ đề Note2Quiz](docs/screenshots/library.png)
 
@@ -25,7 +27,9 @@ Mở app → **Cài đặt AI** → thêm API key → **Tạo bộ đề**. Có 
 
 ## Có gì trong bản này?
 
-- Nhập PDF có văn bản, `.docx`, `.pptx` và `.txt` (tối đa 40 MB / 600.000 ký tự).
+- Nhập PDF, `.docx`, `.pptx` và `.txt` (tối đa 40 MB / 600.000 ký tự).
+- OCR tiếng Việt/Anh cho trang PDF scan có ít chữ và ảnh PNG/JPEG/BMP/TIFF/WebP trong Word/PowerPoint. Model đóng gói sẵn, ảnh được xử lý trên máy, không cần key hoặc tải model khi dùng app.
+- Chuyển đề đánh số `Câu 1`/`1.` có bốn lựa chọn A/B/C/D thành bộ đề offline. Nhận đáp án từng câu hoặc bảng đáp án; thiếu đáp án thì để trống, yêu cầu người dùng chọn trước khi lưu.
 - Tạo câu hỏi từ lý thuyết hoặc trích câu trắc nghiệm có sẵn, 4–100 câu mỗi bộ đề.
 - Trích đoạn nguồn kèm nhãn trang, slide hoặc đoạn để đối chiếu.
 - Xem và sửa câu hỏi, đáp án, lời giải trước khi học.
@@ -66,7 +70,7 @@ Nếu Electron chưa tải runtime sau `npm ci`, chạy `npx install-electron --
 ## Kết nối Gemini
 
 1. Tạo API key tại [Google AI Studio](https://aistudio.google.com/apikey).
-2. Mở **Cài đặt AI**, dán mỗi key một dòng. Nếu các key cùng Google Cloud project, đặt cùng tên **Nhóm project**.
+2. Mở **Cài đặt AI**, bấm **Dán danh sách** hoặc Ctrl+V. Nhận `[key1,key2,…]`, mảng JSON, dấu phẩy, chấm phẩy và xuống dòng; hỗ trợ `AQ.` và `AIza`. Hiển thị số key nhận diện, key trùng và tổng đã lưu (tối đa 50). Key sai định dạng được báo theo vị trí, không in nội dung key. Nếu các key cùng Google Cloud project, đặt cùng tên **Nhóm project**.
 3. Bấm **Kiểm tra** để kiểm tra kết nối và lấy danh sách model hỗ trợ `generateContent`.
 4. Chọn model có quyền sử dụng trong project, bấm **Lưu model**. Giá trị mặc định là alias `gemini-flash-latest`; quyền truy cập/free tier cần kiểm tra trong tài khoản của bạn.
 5. Mở **Tạo bộ đề**, nhập tài liệu rồi tạo câu hỏi.
@@ -79,13 +83,16 @@ Nếu Electron chưa tải runtime sau `npm ci`, chạy `npx install-electron --
 
 - Bộ đề, tiến độ, văn bản của phiên tạo đề và key mã hóa nằm trong thư mục dữ liệu ứng dụng của Electron (`app.getPath('userData')`; trên Windows thường trong `%APPDATA%/Note2Quiz` hoặc `%APPDATA%/note2quiz`).
 - API key được mã hóa bằng Electron safeStorage / Windows DPAPI. Không lưu key dạng văn bản, không gửi key về renderer sau khi lưu. Các chương trình chạy dưới cùng tài khoản Windows vẫn có thể tiếp cận dữ liệu theo mô hình bảo vệ của Windows.
-- Khi tạo câu hỏi, **văn bản tài liệu được gửi trực tiếp đến Google**. Không có máy chủ trung gian của Note2Quiz. Chính sách xử lý dữ liệu và giá áp dụng theo dịch vụ Google đang dùng.
+- Khi chọn Gemini, **văn bản tài liệu được gửi trực tiếp đến Google**. OCR và chuyển đề offline không gửi ảnh/văn bản lên Google. Không có máy chủ trung gian của Note2Quiz. Chính sách xử lý dữ liệu và giá áp dụng theo dịch vụ Google đang dùng.
 - Làm bài, chấm điểm và lưu tiến độ với bộ đề đã tạo không cần mạng.
 - Bộ đề xuất có câu hỏi, lời giải và trích đoạn tài liệu. Chỉ chia sẻ nội dung bạn có quyền chia sẻ.
 
 ## Giới hạn hiện tại
 
-- Chưa hỗ trợ OCR, ảnh trong tài liệu, công thức dạng ảnh, file `.doc`/`.ppt` cũ hoặc PDF có mật khẩu. Lưu file Office cũ thành `.docx`/`.pptx` trước khi nhập.
+- Chưa hỗ trợ `.doc`/`.ppt` cũ hoặc PDF có mật khẩu. Lưu file Office cũ thành `.docx`/`.pptx` trước khi nhập.
+- Mỗi tài liệu tối đa 80 trang/ảnh OCR (PDF có văn bản tối đa 400 trang). PDF scan được phát hiện khi trang có ảnh và ít hơn 80 ký tự trong lớp chữ; bản scan có lớp chữ lỗi dài hơn có thể cần xử lý riêng.
+- OCR có thể sai với chữ viết tay, ảnh mờ, nhiều cột, hình vector và công thức. Ảnh Office được thêm sau phần chữ; chưa khôi phục đầy đủ vị trí ảnh trong bố cục trang/slide. Ảnh EMF/WMF và nội dung nhúng kiểu OLE chưa được OCR.
+- Trích đề offline dùng quy tắc nhận dạng định dạng phổ biến, không tự hiểu lý thuyết hoặc suy luận đáp án. Câu không nhận đủ bốn lựa chọn được bỏ qua và báo số lượng; có thể dùng Gemini hoặc chỉnh tài liệu để nhập lại.
 - Bố cục, bảng phức tạp và công thức có thể mất thông tin khi trích chữ. Có màn hình xem văn bản đã đọc để kiểm tra.
 - Trích đoạn được kiểm tra có xuất hiện trong phần văn bản gửi AI. Điều này **không chứng minh đáp án đúng về mặt kiến thức**; người dùng vẫn cần kiểm tra.
 - Tài liệu được chia thành các phần. Khi số câu ít hơn số phần, lấy các phần trải đều; không đảm bảo bao phủ toàn bộ kiến thức.
@@ -112,3 +119,5 @@ Giao diện renderer chạy sandbox, context isolation, không có Node integrat
 ## License
 
 [MIT](LICENSE).
+
+Dữ liệu OCR từ Tesseract `tessdata_fast` dùng [Apache License 2.0](resources/ocr/LICENSE); nguồn và SHA-256 nằm trong [resources/ocr/README.md](resources/ocr/README.md).
