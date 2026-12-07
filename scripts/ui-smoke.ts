@@ -116,6 +116,15 @@ try {
   assert.equal(stored.questions[36].answerIndex, 2);
   assert.equal(stored.questions[87].answerIndex, 1);
   assert.equal(stored.questions[99].options[1], 'Nội dung đã chỉnh ở câu 100');
+  await page.locator('.question-preview').first().locator(':scope > summary').click();
+  await page.getByRole('button', { name: 'Sửa câu hỏi', exact: true }).click();
+  await page.getByRole('radio', { name: 'Đáp án đúng câu 1 D', exact: true }).check();
+  await page.getByRole('button', { name: 'Lưu câu hỏi', exact: true }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  assert.equal(
+    (await page.evaluate(() => window.note2quiz.state())).decks[0].questions[0].answerIndex,
+    3,
+  );
   // A frame that OCR cannot parse can become a complete question using this UI.
   const pdf = await PDFDocument.create(),
     image = createCanvas(960, 360);

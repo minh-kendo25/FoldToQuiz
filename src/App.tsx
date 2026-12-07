@@ -41,7 +41,7 @@ import type {
   OfflineQuestion,
   OfflineImport,
 } from '../shared/model';
-import { AnswerEditor } from './AnswerEditor';
+import { QuestionEditor } from './QuestionEditor';
 import { Button } from './ui';
 import { OfflineReview } from './OfflineReview';
 import { AssetContext, SourceImages, QuestionImage } from './SourceMedia';
@@ -1484,53 +1484,12 @@ function DeckView({
       </section>
       {editing && (
         <Modal title="Sửa câu hỏi" onClose={() => setEditing(null)}>
-          {!!editing.context && (
-            <label className="field">
-              Hướng dẫn / ngữ cảnh
-              <textarea
-                maxLength={2000}
-                rows={3}
-                value={editing.context}
-                onChange={(e) => setEditing({ ...editing, context: e.target.value })}
-              />
-            </label>
-          )}
-          <label className="field">
-            Câu hỏi
-            <textarea
-              rows={3}
-              value={editing.text}
-              onChange={(e) => setEditing({ ...editing, text: e.target.value })}
-            />
-          </label>
-          {editing.options.map((o, i) => (
-            <label key={i} className="field">
-              Đáp án {letters[i]}
-              <input
-                value={o}
-                onChange={(e) =>
-                  setEditing({
-                    ...editing,
-                    options: editing.options.map((v, j) => (j === i ? e.target.value : v)),
-                  })
-                }
-              />
-            </label>
-          ))}
-          <AnswerEditor
+          <QuestionEditor
             question={editing}
-            label="Đáp án đúng"
+            index={deck.questions.findIndex((q) => q.id === editing.id)}
             disabled={!!busy}
             onChange={(patch) => setEditing({ ...editing, ...patch })}
           />
-          <label className="field">
-            Giải thích
-            <textarea
-              rows={3}
-              value={editing.explanation}
-              onChange={(e) => setEditing({ ...editing, explanation: e.target.value })}
-            />
-          </label>
           <label className="checkbox-label">
             <input
               type="checkbox"
