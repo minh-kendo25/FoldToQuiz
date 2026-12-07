@@ -6,12 +6,12 @@ Tiếng Việt · [English](README.en.md)
 
 Ứng dụng Windows mã nguồn mở giúp chuyển PDF, Word và PowerPoint thành bộ câu hỏi trắc nghiệm bằng Gemini, sử dụng **API key của chính bạn**. Luyện tập, thi thử và ôn lại câu sai ngay trên máy.
 
-> Phiên bản 0.2.1 sửa lỗi mở portable nhiều lần làm mất file PDF/OCR, thêm màn hình chờ và giải nén nhanh hơn. Có chuyển đề không cần key, OCR offline và dán nhiều key cùng lúc.
+> Phiên bản 0.3.0 tự nhận dạng đề sau khi chọn file, hỗ trợ nhiều kiểu đánh số/lựa chọn và bảng đáp án. Kết quả nhập được báo rõ, kèm nút dùng AI khi bố cục chưa nhận được.
 
 ## Tải ứng dụng Windows
 
-[![Tải portable — mở dùng ngay](docs/download-portable.svg)](https://github.com/minh-kendo25/Note2Quiz/releases/latest/download/Note2Quiz-0.2.1-x64-portable.exe)
-[![Tải bộ cài Windows](docs/download-setup.svg)](https://github.com/minh-kendo25/Note2Quiz/releases/latest/download/Note2Quiz-0.2.1-x64-setup.exe)
+[![Tải portable — mở dùng ngay](docs/download-portable.svg)](https://github.com/minh-kendo25/Note2Quiz/releases/latest/download/Note2Quiz-0.3.0-x64-portable.exe)
+[![Tải bộ cài Windows](docs/download-setup.svg)](https://github.com/minh-kendo25/Note2Quiz/releases/latest/download/Note2Quiz-0.3.0-x64-setup.exe)
 
 **Windows 10/11 64-bit.** Chọn **portable** để mở dùng thử mà không cần cài đặt, hoặc **bộ cài** để thêm ứng dụng và shortcut vào máy. Không cần cài Node.js khi dùng các file `.exe` này.
 
@@ -19,7 +19,7 @@ Khi nâng cấp từ 0.2.0, hãy lưu bài đang làm và đóng cửa sổ Note
 
 [Xem các bản phát hành và mã SHA-256](https://github.com/minh-kendo25/Note2Quiz/releases). Nếu repo đang private, bạn cần đăng nhập GitHub bằng tài khoản có quyền truy cập để tải.
 
-**Không cần key:** mở **Tạo bộ đề** → thêm tài liệu → chọn **Không cần key — chuyển đề trắc nghiệm có sẵn** → đọc câu hỏi → kiểm tra/chọn đáp án → lưu. Nhập bộ đề, làm bài và đề mẫu cũng không cần key.
+**Không cần key:** mở **Tạo bộ đề** → thêm tài liệu → app tự nhận câu hỏi có sẵn → kiểm tra/chọn đáp án → lưu. Nếu chỉ nhận một phần hoặc chưa tách được câu hỏi, app báo rõ và có nút **Thử nhận dạng bằng AI**. Chọn nút này mở thiết lập; chỉ gửi văn bản đến Google khi bạn bấm **Tạo câu hỏi**. Nhập bộ đề, làm bài và đề mẫu cũng không cần key.
 
 **Dùng AI:** vào **Cài đặt AI** thêm key, sau đó chọn **Dùng Gemini** khi tạo đề. AI có thể tạo câu hỏi mới từ lý thuyết. Phần Gemini được kiểm thử tự động bằng phản hồi giả lập; chưa xác minh bằng API key thật. Các file exe chưa ký số.
 
@@ -31,7 +31,8 @@ Khi nâng cấp từ 0.2.0, hãy lưu bài đang làm và đóng cửa sổ Note
 
 - Nhập PDF, `.docx`, `.pptx` và `.txt` (tối đa 40 MB / 600.000 ký tự).
 - OCR tiếng Việt/Anh cho trang PDF scan có ít chữ và ảnh PNG/JPEG/BMP/TIFF/WebP trong Word/PowerPoint. Model đóng gói sẵn, ảnh được xử lý trên máy, không cần key hoặc tải model khi dùng app.
-- Chuyển đề đánh số `Câu 1`/`1.` có bốn lựa chọn A/B/C/D thành bộ đề offline. Nhận đáp án từng câu hoặc bảng đáp án; thiếu đáp án thì để trống, yêu cầu người dùng chọn trước khi lưu.
+- Nhận đề đánh số `Câu 1`, `Question 1`, `Q1`, `問1` hoặc `1.`; lựa chọn A–D, a–d, 1–4, ①–④, gồm kiểu ngoặc và ký tự toàn chiều rộng. Đọc bảng đáp án nhiều cột bằng chữ hoặc số; thiếu/không thống nhất thì để trống, không tự đoán.
+- Giữ hướng dẫn từng phần, chỉ rõ câu bị bỏ qua và cảnh báo lựa chọn trùng trong bản gốc. Một số gạch chân trong văn bản Nhật của PDF được giữ bằng `【…】`; đây không phải công cụ giữ toàn bộ định dạng PDF. Đề có bố cục khác có thể cần AI và kiểm tra lại.
 - Tạo câu hỏi từ lý thuyết hoặc trích câu trắc nghiệm có sẵn, 4–100 câu mỗi bộ đề.
 - Trích đoạn nguồn kèm nhãn trang, slide hoặc đoạn để đối chiếu.
 - Xem và sửa câu hỏi, đáp án, lời giải trước khi học.

@@ -8,11 +8,11 @@ An open-source Windows desktop app that turns study materials into interactive q
 
 ## Download for Windows
 
-**[Download portable — no installation required](https://github.com/minh-kendo25/Note2Quiz/releases/latest/download/Note2Quiz-0.2.1-x64-portable.exe)** · **[Download Windows installer](https://github.com/minh-kendo25/Note2Quiz/releases/latest/download/Note2Quiz-0.2.1-x64-setup.exe)**
+**[Download portable — no installation required](https://github.com/minh-kendo25/Note2Quiz/releases/latest/download/Note2Quiz-0.3.0-x64-portable.exe)** · **[Download Windows installer](https://github.com/minh-kendo25/Note2Quiz/releases/latest/download/Note2Quiz-0.3.0-x64-setup.exe)**
 
 Windows 10/11 x64. No Node.js installation is needed for these executables. See [all releases and SHA-256 checksums](https://github.com/minh-kendo25/Note2Quiz/releases). Private repository downloads require signing in with an account that has access.
 
-Version 0.2.1 isolates each portable extraction directory, preventing a second launch from deleting PDF/OCR files used by the first. It also adds an extraction splash and ZIP payloads for faster startup. Save your work and close older versions before opening the update; existing quizzes and encrypted keys are retained.
+Version 0.3.0 automatically recognizes existing questions after file selection, supports more numbering and answer-key layouts, and clearly reports complete, partial or unrecognized imports. An AI fallback opens the configuration for review before any document text is sent. Save your work and close older versions before opening the update; existing quizzes and encrypted keys are retained.
 
 Open the app → **Cài đặt AI** → add your API key → **Tạo bộ đề**. A sample quiz is included to try the UI without a key. This first build is unsigned; Gemini integration has been tested with mocked responses, not a live API key.
 
@@ -24,7 +24,8 @@ Open the app → **Cài đặt AI** → add your API key → **Tạo bộ đề*
 
 - Import text-based PDF, Word `.docx`, PowerPoint `.pptx`, and `.txt` files.
 - Local Vietnamese/English OCR for image-based PDF pages and raster images embedded in Word/PowerPoint. Language models are included; OCR requires no API key, network download, or cloud upload.
-- Extract existing numbered questions with A/B/C/D options without a key. Original answers are copied; missing answers remain blank and must be supplied before saving.
+- Extract questions labeled `Câu`, `Question`, `Q`, `問` or bare numbers, with lettered, numeric, parenthesized, circled and full-width options. Read original answers from local labels or multi-column answer keys. Missing/conflicting answers remain blank.
+- Retain section instructions, identify skipped questions and warn about duplicate source choices. Some Japanese PDF underlines are represented with `【…】`; full PDF formatting is not preserved. Other layouts may require AI and manual review.
 - Paste multiple `AQ.` or `AIza` keys as `[key1,key2,…]`, JSON, comma/semicolon-separated text, or multiple lines. The UI shows detected, duplicate, invalid, and saved counts. Up to 50 distinct keys can be saved.
 - Generate questions from course notes, or extract existing multiple-choice questions.
 - Choose 4–100 questions and a difficulty level; actual output depends on the source material.

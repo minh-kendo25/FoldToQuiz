@@ -7,6 +7,7 @@ import { XMLParser } from 'fast-xml-parser';
 import { createCanvas } from '@napi-rs/canvas';
 import { LocalOCR, type ReadOptions } from './ocr.js';
 import type { DocumentData, SourceUnit } from '../shared/model.js';
+import { pdfText } from './pdf-text.js';
 
 const MAX_FILE = 40 * 1024 * 1024;
 const MAX_TEXT = 600_000;
@@ -73,24 +74,23 @@ async function parseContent(
     try {
       if (doc.numPages > 400) throw new Error('PDF tối đa 400 trang. Hãy chọn phần cần ôn.');
       let length = 0;
+      let emphasized = 0;
       for (let i = 1; i <= doc.numPages; i++) {
         options.signal?.throwIfAborted();
         options.onProgress?.(`Đang đọc PDF · trang ${i}/${doc.numPages}`);
         const page = await doc.getPage(i);
         const content = await page.getTextContent();
-        let text = content.items
-          .map((item) => ('str' in item ? item.str + (item.hasEOL ? '\n' : ' ') : ''))
-          .join('')
-          .trim();
+        const operators = await page.getOperatorList();
+        const extracted = pdfText(content, operators, OPS);
+        let text = extracted.text;
+        emphasized += extracted.emphasized;
         let usedOCR = false;
         const imageOperators = new Set([
           OPS.paintImageXObject,
           OPS.paintInlineImageXObject,
           OPS.paintImageMaskXObject,
         ]);
-        const hasImage =
-          text.length < 80 &&
-          (await page.getOperatorList()).fnArray.some((op) => imageOperators.has(op));
+        const hasImage = text.length < 80 && operators.fnArray.some((op) => imageOperators.has(op));
         if (hasImage) {
           const initial = page.getViewport({ scale: 1 });
           const scale = Math.min(2.2, Math.sqrt(4_000_000 / (initial.width * initial.height)));
@@ -117,6 +117,10 @@ async function parseContent(
           throw new Error('Tài liệu có quá nhiều nội dung. Hãy chia nhỏ trước khi nhập.');
         page.cleanup();
       }
+      if (emphasized)
+        warnings.push(
+          'Từ tiếng Nhật có gạch chân nhận diện được được đặt trong 【…】 để giữ rõ phần cần trả lời. Hãy đối chiếu bản gốc nếu định dạng khác bị mất.',
+        );
     } finally {
       await task.destroy();
     }

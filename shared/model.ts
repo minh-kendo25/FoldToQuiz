@@ -3,6 +3,7 @@ import { z } from 'zod';
 export const questionSchema = z.object({
   id: z.string().min(1).max(100),
   text: z.string().trim().min(1).max(5000),
+  context: z.string().max(2000).optional(),
   options: z.array(z.string().trim().min(1).max(2000)).length(4),
   answerIndex: z.number().int().min(0).max(3),
   explanation: z.string().max(8000),
@@ -12,6 +13,16 @@ export const questionSchema = z.object({
 });
 export type Question = z.infer<typeof questionSchema>;
 export type OfflineQuestion = Omit<Question, 'answerIndex'> & { answerIndex: number | null };
+export type OfflineImport = {
+  questions: OfflineQuestion[];
+  warnings: string[];
+  report: {
+    detected: number;
+    skipped: { number: string; reason: string }[];
+    expected: number | null;
+    duplicateOptions: string[];
+  };
+};
 export const sessionSchema = z.object({
   mode: z.enum(['practice', 'exam', 'wrong']),
   questionIds: z.array(z.string()).max(500),
@@ -90,7 +101,7 @@ export interface DesktopAPI {
   chooseDocument(): Promise<DocumentData | null>;
   cancelDocument(): Promise<void>;
   onDocumentProgress(callback: (message: string) => void): () => void;
-  extractOffline(documentId: string): Promise<{ questions: OfflineQuestion[]; warnings: string[] }>;
+  extractOffline(documentId: string): Promise<OfflineImport>;
   saveOffline(input: {
     documentId: string;
     title: string;

@@ -42,6 +42,7 @@ import type {
   Question,
   StudySession,
   OfflineQuestion,
+  OfflineImport,
 } from '../shared/model';
 import { MAX_KEY_INPUT, MAX_KEYS, parseApiKeys } from '../shared/api-keys';
 import { version } from '../package.json';
@@ -726,15 +727,15 @@ function CreateView({
   const [mode, setMode] = useState<GenerationOptions['mode']>('generate');
   const [drag, setDrag] = useState(false);
   const [method, setMethod] = useState<'offline' | 'ai'>('offline');
-  const [draft, setDraft] = useState<{ questions: OfflineQuestion[]; warnings: string[] } | null>(
-    null,
-  );
+  const [draft, setDraft] = useState<OfflineImport | null>(null);
+  const aiSettingsRef = useRef<HTMLDivElement>(null);
   const job = state.job;
-  function loaded(d: DocumentData | null) {
+  async function loaded(d: DocumentData | null) {
     if (d) {
       setDocument(d);
       setDraft(null);
       setTitle(d.fileName.replace(/\.[^.]+$/, ''));
+      if (method === 'offline') setDraft(await api.extractOffline(d.id));
     }
   }
   const pending = job && job.status !== 'done';
@@ -851,7 +852,7 @@ function CreateView({
                   </span>
                   <h3>{document.fileName}</h3>
                   <p>
-                    {document.units.length} phần văn bản ·{' '}
+                    Đã đọc được văn bản · {document.units.length} phần ·{' '}
                     {document.characters.toLocaleString('vi-VN')} ký tự
                   </p>
                   <Button
@@ -888,7 +889,7 @@ function CreateView({
               )}
             </div>
             {document && (
-              <details className="source-preview">
+              <details className="source-preview" id="document-text">
                 <summary>
                   Xem văn bản đã đọc <ChevronDown size={15} />
                 </summary>
@@ -940,7 +941,7 @@ function CreateView({
               </select>
             </label>
             {method === 'ai' && (
-              <>
+              <div ref={aiSettingsRef} tabIndex={-1}>
                 <div className="form-grid">
                   <label className="field">
                     Số câu hỏi
@@ -973,14 +974,14 @@ function CreateView({
                     <option value="extract">Chuyển câu trắc nghiệm có sẵn thành bộ đề</option>
                   </select>
                 </label>
-              </>
+              </div>
             )}
           </section>
           <div className="privacy-line">
             <ShieldCheck size={18} />
             <p>
               {method === 'offline'
-                ? 'Chế độ này và OCR chạy trên máy, không cần API key và không gửi tài liệu đến Google. Cần đề có sẵn câu hỏi và lựa chọn A/B/C/D.'
+                ? 'Đọc đề có sẵn trên máy, không cần key. Nhận lựa chọn A–D, 1–4 hoặc ①–④ và đáp án gốc. Bố cục chưa nhận được sẽ có thông báo và lựa chọn dùng AI.'
                 : 'Nội dung văn bản sẽ được gửi trực tiếp đến Google bằng API key của bạn. Bộ đề được lưu trên máy.'}
             </p>
           </div>
@@ -1007,6 +1008,23 @@ function CreateView({
                   draft={draft}
                   setDraft={setDraft}
                   busy={busy}
+                  onUseAI={() => {
+                    setMode('extract');
+                    setCount(
+                      Math.min(
+                        100,
+                        Math.max(4, draft.report.expected ?? draft.report.detected ?? 20),
+                      ),
+                    );
+                    setMethod('ai');
+                    requestAnimationFrame(() => {
+                      aiSettingsRef.current?.scrollIntoView({
+                        behavior: 'smooth',
+                        block: 'center',
+                      });
+                      aiSettingsRef.current?.focus({ preventScroll: true });
+                    });
+                  }}
                   onSave={(questions) =>
                     task('Đang lưu bộ đề…', async () => {
                       const result = await api.saveOffline({
@@ -1074,20 +1092,28 @@ function OfflineReview({
   setDraft,
   busy,
   onSave,
+  onUseAI,
 }: {
-  draft: { questions: OfflineQuestion[]; warnings: string[] };
-  setDraft: (draft: { questions: OfflineQuestion[]; warnings: string[] }) => void;
+  draft: OfflineImport;
+  setDraft: (draft: OfflineImport) => void;
   busy: string;
   onSave: (questions: Question[]) => Promise<unknown>;
+  onUseAI: () => void;
 }) {
   const [confirmed, setConfirmed] = useState(false);
+  const resultRef = useRef<HTMLElement>(null);
+  const firstId = draft.questions[0]?.id;
+  useEffect(() => {
+    setConfirmed(false);
+    resultRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    resultRef.current?.focus({ preventScroll: true });
+  }, [firstId]);
   const missing = draft.questions.filter((q) => q.answerIndex === null).length;
-  const invalid = draft.questions.some(
-    (q) =>
-      !q.text.trim() ||
-      q.options.some((o) => !o.trim()) ||
-      new Set(q.options.map((o) => o.trim().toLocaleLowerCase())).size !== 4,
-  );
+  const invalid = draft.questions.some((q) => !q.text.trim() || q.options.some((o) => !o.trim()));
+  const empty = !draft.questions.length;
+  const partial =
+    draft.report.skipped.length > 0 ||
+    (draft.report.expected !== null && draft.questions.length < draft.report.expected);
   const change = (index: number, patch: Partial<OfflineQuestion>) => {
     setConfirmed(false);
     setDraft({
@@ -1096,25 +1122,89 @@ function OfflineReview({
     });
   };
   return (
-    <section className="panel offline-review">
+    <section
+      ref={resultRef}
+      tabIndex={-1}
+      className="panel offline-review"
+      aria-label="Kết quả đọc đề"
+    >
       <div className="section-heading">
-        <h2>Kiểm tra đề trước khi lưu</h2>
-        <span className="count-label">
-          {draft.questions.length} câu · {missing} thiếu đáp án
-        </span>
+        <h2>
+          {empty
+            ? 'Đã đọc tài liệu, chưa tách được câu hỏi'
+            : partial
+              ? 'Đã nhận một phần đề'
+              : `Đã nhận ${draft.questions.length} câu hỏi`}
+        </h2>
+        {!empty && (
+          <span className="count-label">
+            {missing ? `${missing} câu cần chọn đáp án` : 'Có đủ đáp án gốc'}
+          </span>
+        )}
       </div>
-      <div className="notice warning">
+      <div
+        className={`notice ${empty || partial || missing || draft.report.duplicateOptions.length ? 'warning' : 'success'}`}
+        role="status"
+      >
         <FileText size={18} />
         <div>
-          {draft.warnings.map((warning, i) => (
+          {draft.warnings.slice(1).map((warning, i) => (
             <p key={i}>{warning}</p>
           ))}
           <p>
-            Không có đáp án gốc thì ứng dụng để trống. Bạn cần chọn đáp án sau khi đối chiếu tài
-            liệu. OCR có thể đọc sai chữ và ký hiệu.
+            {empty
+              ? 'Bố cục này chưa được bộ đọc trên máy nhận diện. Bạn không cần sửa đề về một mẫu cố định: hãy thử AI để phân tích văn bản.'
+              : `Đã lấy ${draft.questions.length} câu và ${draft.questions.length - missing} đáp án từ tài liệu. Kiểm tra bên dưới rồi lưu để bắt đầu ôn.`}
           </p>
+          {!!missing && (
+            <p>
+              Không tìm thấy hoặc đáp án không thống nhất: app để trống, không tự đoán. Chọn đáp án
+              sau khi đối chiếu bản gốc.
+            </p>
+          )}
+          {(empty || partial) && (
+            <div className="button-row import-actions">
+              <Button variant="secondary" onClick={onUseAI}>
+                Thử nhận dạng bằng AI <ArrowRight size={16} />
+              </Button>
+              <Button
+                variant="ghost"
+                onClick={() => {
+                  const preview = window.document.getElementById(
+                    'document-text',
+                  ) as HTMLDetailsElement | null;
+                  if (preview) {
+                    preview.open = true;
+                    preview.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                    preview.querySelector('summary')?.focus();
+                  }
+                }}
+              >
+                Xem văn bản đã đọc
+              </Button>
+            </div>
+          )}
+          {(empty || partial) && (
+            <p>
+              Chọn AI sẽ mở thiết lập để bạn xem trước. Chỉ khi bấm “Tạo câu hỏi”, văn bản mới được
+              gửi đến Google bằng key của bạn.
+            </p>
+          )}
         </div>
       </div>
+      {!!draft.report.skipped.length && (
+        <details className="source-preview">
+          <summary>Các câu chưa nhập được ({draft.report.skipped.length})</summary>
+          <ul>
+            {draft.report.skipped.map((s, i) => (
+              <li key={i}>
+                Câu {s.number}: {s.reason}
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+      {!empty && <h3>Kiểm tra đề trước khi lưu</h3>}
       {draft.questions.map((q, index) => (
         <details
           key={q.id}
@@ -1126,10 +1216,24 @@ function OfflineReview({
             <span>
               {q.text}
               {q.answerIndex === null && <small className="review-tag">Chưa có đáp án đúng</small>}
+              {new Set(q.options.map((o) => o.trim())).size !== 4 && (
+                <small className="review-tag">Bản gốc có lựa chọn trùng</small>
+              )}
             </span>
             <ChevronDown size={16} />
           </summary>
           <div className="question-preview-body">
+            {!!q.context && (
+              <label className="field">
+                Hướng dẫn / ngữ cảnh
+                <textarea
+                  maxLength={2000}
+                  rows={3}
+                  value={q.context}
+                  onChange={(e) => change(index, { context: e.target.value })}
+                />
+              </label>
+            )}
             <label className="field">
               Nội dung câu {index + 1}
               <textarea
@@ -1211,6 +1315,12 @@ function OfflineReview({
             <Check size={16} />
             Lưu bộ đề đã kiểm tra
           </Button>
+          {(missing > 0 || invalid) && (
+            <p className="field-help">
+              {missing ? `Cần chọn đáp án cho ${missing} câu trước khi lưu. ` : ''}
+              {invalid ? 'Điền đầy đủ nội dung câu hỏi và các lựa chọn.' : ''}
+            </p>
+          )}
         </>
       )}
     </section>
@@ -1582,6 +1692,7 @@ function DeckView({
                 <ChevronDown size={17} />
               </summary>
               <div className="question-preview-body">
+                {q.context && <p className="question-context">{q.context}</p>}
                 <div className="preview-options">
                   {q.options.map((o, j) => (
                     <div className={j === q.answerIndex ? 'correct' : ''} key={j}>
@@ -1607,6 +1718,17 @@ function DeckView({
       </section>
       {editing && (
         <Modal title="Sửa câu hỏi" onClose={() => setEditing(null)}>
+          {!!editing.context && (
+            <label className="field">
+              Hướng dẫn / ngữ cảnh
+              <textarea
+                maxLength={2000}
+                rows={3}
+                value={editing.context}
+                onChange={(e) => setEditing({ ...editing, context: e.target.value })}
+              />
+            </label>
+          )}
           <label className="field">
             Câu hỏi
             <textarea
@@ -1666,12 +1788,7 @@ function DeckView({
               Hủy
             </Button>
             <Button
-              disabled={
-                !!busy ||
-                !editing.text.trim() ||
-                editing.options.some((o) => !o.trim()) ||
-                new Set(editing.options.map((o) => o.trim().toLowerCase())).size !== 4
-              }
+              disabled={!!busy || !editing.text.trim() || editing.options.some((o) => !o.trim())}
               onClick={() =>
                 task('Đang lưu câu hỏi…', async () => {
                   const results = { ...deck.results };
@@ -1916,6 +2033,7 @@ function StudyView({ deck, busy, task, update, back, start }: DeckProps) {
           <div className="progress-track">
             <div style={{ width: `${(answered / questions.length) * 100}%` }} />
           </div>
+          {q.context && <p className="question-context">{q.context}</p>}
           <h2>{q.text}</h2>
           <div className="answer-options">
             {q.options.map((option, i) => {

@@ -124,7 +124,8 @@ try {
   await page.getByRole('button', { name: 'Chọn tài liệu', exact: true }).click();
   await expect(page.locator('.drop-zone')).toContainText('scan.pdf', { timeout: 30000 });
   await page.getByRole('button', { name: 'Đọc câu hỏi có sẵn', exact: true }).click();
-  await expect(page.locator('.offline-review')).toContainText('2 câu · 1 thiếu đáp án');
+  await expect(page.locator('.offline-review')).toContainText('Đã nhận 2 câu hỏi');
+  await expect(page.locator('.offline-review')).toContainText('1 câu cần chọn đáp án');
   await expect(
     page.getByRole('button', { name: 'Lưu bộ đề đã kiểm tra', exact: true }),
   ).toBeDisabled();
@@ -224,7 +225,25 @@ try {
   await chooseFile(file);
   await page.getByRole('button', { name: 'Chọn tài liệu khác', exact: true }).click();
   await expect(page.locator('.drop-zone')).toContainText('lesson.txt');
-  await page.getByRole('combobox', { name: 'Cách tạo bộ đề', exact: true }).selectOption('ai');
+  await expect(
+    page.getByRole('heading', { name: 'Đã đọc tài liệu, chưa tách được câu hỏi' }),
+  ).toBeVisible();
+  await page.screenshot({
+    path: path.join(screenshots, 'import-unrecognized.png'),
+    fullPage: true,
+  });
+  await page.getByRole('button', { name: 'Xem văn bản đã đọc', exact: true }).click();
+  await expect(page.locator('#document-text')).toHaveAttribute('open', '');
+  await page.getByRole('button', { name: 'Thử nhận dạng bằng AI', exact: true }).click();
+  await expect(page.getByRole('combobox', { name: 'Cách tạo bộ đề', exact: true })).toHaveValue(
+    'ai',
+  );
+  await expect(page.getByRole('combobox', { name: 'Cách tạo câu hỏi', exact: true })).toHaveValue(
+    'extract',
+  );
+  await page
+    .getByRole('combobox', { name: 'Cách tạo câu hỏi', exact: true })
+    .selectOption('generate');
   await page.getByRole('spinbutton', { name: 'Số câu hỏi' }).fill('4');
   await page.screenshot({ path: path.join(screenshots, '05-create.png'), fullPage: true });
   await page.getByRole('button', { name: 'Tạo câu hỏi', exact: true }).click();

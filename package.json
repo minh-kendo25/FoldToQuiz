@@ -1,6 +1,6 @@
 {
   "name": "note2quiz",
-  "version": "0.2.1",
+  "version": "0.3.0",
   "description": "Turn study materials into interactive quizzes with your own Gemini API key.",
   "private": true,
   "type": "module",
