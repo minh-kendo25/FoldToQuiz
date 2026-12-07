@@ -8,11 +8,11 @@ An open-source Windows desktop app that turns study materials into interactive q
 
 ## Download for Windows
 
-**[Download portable — no installation required](https://github.com/minh-kendo25/Note2Quiz/releases/latest/download/Note2Quiz-0.3.0-x64-portable.exe)** · **[Download Windows installer](https://github.com/minh-kendo25/Note2Quiz/releases/latest/download/Note2Quiz-0.3.0-x64-setup.exe)**
+**[Download portable — no installation required](https://github.com/minh-kendo25/Note2Quiz/releases/latest/download/Note2Quiz-0.4.0-x64-portable.exe)** · **[Download Windows installer](https://github.com/minh-kendo25/Note2Quiz/releases/latest/download/Note2Quiz-0.4.0-x64-setup.exe)**
 
 Windows 10/11 x64. No Node.js installation is needed for these executables. See [all releases and SHA-256 checksums](https://github.com/minh-kendo25/Note2Quiz/releases). Private repository downloads require signing in with an account that has access.
 
-Version 0.3.0 automatically recognizes existing questions after file selection, supports more numbering and answer-key layouts, and clearly reports complete, partial or unrecognized imports. An AI fallback opens the configuration for review before any document text is sent. Save your work and close older versions before opening the update; existing quizzes and encrypted keys are retained.
+Version 0.4.0 adds offline layout-based reading and picture/caption associations with bundled Vietnamese, English and horizontal Japanese OCR. Existing-exam imports require no Gemini/API. Save your work and close older versions before opening the update; existing quizzes and encrypted keys are retained.
 
 Open the app → **Cài đặt AI** → add your API key → **Tạo bộ đề**. A sample quiz is included to try the UI without a key. This first build is unsigned; Gemini integration has been tested with mocked responses, not a live API key.
 
@@ -23,8 +23,10 @@ Open the app → **Cài đặt AI** → add your API key → **Tạo bộ đề*
 ## Features
 
 - Import text-based PDF, Word `.docx`, PowerPoint `.pptx`, and `.txt` files.
-- Local Vietnamese/English OCR for image-based PDF pages and raster images embedded in Word/PowerPoint. Language models are included; OCR requires no API key, network download, or cloud upload.
-- Extract questions labeled `Câu`, `Question`, `Q`, `問` or bare numbers, with lettered, numeric, parenthesized, circled and full-width options. Read original answers from local labels or multi-column answer keys. Missing/conflicting answers remain blank.
+- Bundled Vietnamese/English/horizontal Japanese OCR for scans and hybrid PDFs containing both native text and substantial images. Native text and OCR are merged by position without a key, model download or cloud upload.
+- Preserve Word image anchors and use PowerPoint shape positions/columns to associate questions inside pictures with answers outside them. Read Word comments attached to pictures and retain repeated image occurrences.
+- Handle multiple section answer keys; retain answer evidence and flag uncertain OCR/conflicts instead of guessing. Edit extracted text and retry offline without changing the source file.
+- Extract questions labeled `Câu`, `Question`, `Q`, `問` or bare numbers, with 2–8 lettered, numeric, parenthesized, circled or full-width choices. Unusual choice counts are flagged for review. Read original answers from local labels or multi-column answer keys. Missing/conflicting answers remain blank.
 - Retain section instructions, identify skipped questions and warn about duplicate source choices. Some Japanese PDF underlines are represented with `【…】`; full PDF formatting is not preserved. Other layouts may require AI and manual review.
 - Paste multiple `AQ.` or `AIza` keys as `[key1,key2,…]`, JSON, comma/semicolon-separated text, or multiple lines. The UI shows detected, duplicate, invalid, and saved counts. Up to 50 distinct keys can be saved.
 - Generate questions from course notes, or extract existing multiple-choice questions.
@@ -82,11 +84,11 @@ See Google's [rate limits](https://ai.google.dev/gemini-api/docs/rate-limits). F
 ## Current limits
 
 - No password-protected PDFs or legacy `.doc`/`.ppt` support. OCR is limited to 80 pages/images per document; text PDFs can have up to 400 pages.
-- OCR handles raster images, not the meaning of diagrams or equations. Blurry scans, handwriting, multiple columns, EMF/WMF, OLE objects, and complex formulas may fail. Office image text is appended after the original text rather than reconstructed in its exact page/slide position.
-- PDF OCR is triggered for pages containing images and fewer than 80 extracted characters. Scans with longer corrupted text layers may need preprocessing.
-- Offline extraction recognizes common numbered A/B/C/D formats, not arbitrary document layouts. Unsupported/incomplete questions are skipped and counted. Answers must be reviewed.
+- OCR handles raster images, not the meaning of diagrams or equations. Blurry scans, handwriting, multiple columns, EMF/WMF, OLE objects, and complex formulas may fail. Word uses XML image anchors; PowerPoint uses shape coordinates. Floating objects, rotations, overlapping shapes and freeform layouts may still have ambiguous reading order.
+- PDF OCR is also triggered for substantial images (about 3% of page area), even when a native text layer exists. Small images or corrupted text layers may still need preprocessing.
+- Offline extraction recognizes common multiple-choice structures and can infer unnumbered stems from option groups, with review flags. It does not guarantee arbitrary layouts. Unsupported/incomplete questions are skipped and counted. Answers must be reviewed.
 - Maximum source file: 40 MB and 600,000 extracted characters; PDFs: up to 400 pages.
-- Images, charts, complex tables, and equations can lose information during text extraction.
+- Imports currently retain text rather than original diagrams, image-based choices or equation images. Color/underlining alone without a clear answer label is not interpreted as correctness. Complex tables and equations can lose information.
 - Source matching checks whether a quoted passage exists, **not whether an AI-generated answer is factually correct**. Review answers against the original document.
 - Small quizzes sample evenly spaced portions when the document has more chunks than requested questions. Complete topic coverage is not guaranteed.
 - No cloud sync, accounts, exam countdown, or automatic updates yet.

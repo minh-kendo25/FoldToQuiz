@@ -49,7 +49,7 @@ import { version } from '../package.json';
 
 const api = window.note2quiz;
 type View = 'library' | 'create' | 'settings' | 'deck' | 'study';
-const letters = ['A', 'B', 'C', 'D'];
+const letters = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'];
 const date = (value: string) =>
   new Intl.DateTimeFormat('vi-VN', { day: 'numeric', month: 'short' }).format(new Date(value));
 function Button({
@@ -721,13 +721,14 @@ function CreateView({
   openDeck: (id: string) => void;
   settings: () => void;
 }) {
-  const [title, setTitle] = useState('');
+  const [title, setTitle] = useState(document?.fileName.replace(/\.[^.]+$/, '') ?? '');
   const [count, setCount] = useState(20);
   const [difficulty, setDifficulty] = useState<GenerationOptions['difficulty']>('mixed');
   const [mode, setMode] = useState<GenerationOptions['mode']>('generate');
   const [drag, setDrag] = useState(false);
   const [method, setMethod] = useState<'offline' | 'ai'>('offline');
   const [draft, setDraft] = useState<OfflineImport | null>(null);
+  const [sourceEdit, setSourceEdit] = useState<{ index: number; text: string } | null>(null);
   const aiSettingsRef = useRef<HTMLDivElement>(null);
   const job = state.job;
   async function loaded(d: DocumentData | null) {
@@ -739,11 +740,66 @@ function CreateView({
     }
   }
   const pending = job && job.status !== 'done';
+  const editSource = () => {
+    if (document) setSourceEdit({ index: 0, text: document.units[0]?.text ?? '' });
+  };
   return (
     <div className="narrow-page">
       <div className="eyebrow">TÀI LIỆU → CÂU HỎI → LUYỆN TẬP</div>
       <h1>Tạo bộ đề mới</h1>
       <p className="page-description">Thêm tài liệu của bạn, phần còn lại để Note2Quiz hỗ trợ.</p>
+      {sourceEdit && document && (
+        <Modal title="Sửa văn bản đã đọc" onClose={() => setSourceEdit(null)}>
+          <p>
+            Đối chiếu tài liệu gốc và sửa chữ OCR hoặc nhãn câu hỏi bị đọc sai. Thay đổi chỉ áp dụng
+            cho bản nhập trong app.
+          </p>
+          <label className="field">
+            Trang / vị trí
+            <select
+              value={sourceEdit.index}
+              onChange={(e) => {
+                const index = Number(e.target.value);
+                setSourceEdit({ index, text: document.units[index].text });
+              }}
+            >
+              {document.units.map((u, i) => (
+                <option value={i} key={i}>
+                  {i + 1}. {u.label}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="field">
+            Văn bản
+            <textarea
+              rows={14}
+              maxLength={600000}
+              value={sourceEdit.text}
+              onChange={(e) => setSourceEdit({ ...sourceEdit, text: e.target.value })}
+            />
+          </label>
+          <div className="modal-actions">
+            <Button variant="secondary" onClick={() => setSourceEdit(null)}>
+              Hủy
+            </Button>
+            <Button
+              disabled={!!busy}
+              onClick={() =>
+                task('Đang đọc lại bản đã sửa…', async () => {
+                  const updated = await api.editSource({ documentId: document.id, ...sourceEdit });
+                  setDocument(updated);
+                  setDraft(await api.extractOffline(updated.id));
+                  setSourceEdit(null);
+                  setMethod('offline');
+                })
+              }
+            >
+              Áp dụng và đọc lại
+            </Button>
+          </div>
+        </Modal>
+      )}
       {job?.status === 'done' && (
         <div className="notice success">
           <CheckCircle2 />
@@ -883,7 +939,7 @@ function CreateView({
                     Chọn tài liệu
                   </Button>
                   <span className="small-note">
-                    Tự đọc PDF scan và ảnh trong Word/PowerPoint bằng OCR tiếng Việt/Anh trên máy.
+                    Đọc chữ và ảnh trong PDF/Word/PowerPoint bằng OCR Việt/Anh/Nhật trên máy.
                   </span>
                 </>
               )}
@@ -902,6 +958,10 @@ function CreateView({
                   ))}
                   {document.units.length > 5 && <p>Đang xem 5 phần đầu của tài liệu.</p>}
                 </div>
+                <Button variant="secondary" disabled={!!busy} onClick={editSource}>
+                  <Pencil size={16} />
+                  Sửa văn bản đã đọc
+                </Button>
               </details>
             )}
             {!!document?.warnings.length && (
@@ -981,7 +1041,7 @@ function CreateView({
             <ShieldCheck size={18} />
             <p>
               {method === 'offline'
-                ? 'Đọc đề có sẵn trên máy, không cần key. Nhận lựa chọn A–D, 1–4 hoặc ①–④ và đáp án gốc. Bố cục chưa nhận được sẽ có thông báo và lựa chọn dùng AI.'
+                ? 'Đọc đề có sẵn trên máy, không cần key. Nhận 2–8 lựa chọn bằng chữ hoặc số và đáp án gốc. Bố cục chưa nhận được sẽ có thông báo và lựa chọn dùng AI.'
                 : 'Nội dung văn bản sẽ được gửi trực tiếp đến Google bằng API key của bạn. Bộ đề được lưu trên máy.'}
             </p>
           </div>
@@ -1008,6 +1068,7 @@ function CreateView({
                   draft={draft}
                   setDraft={setDraft}
                   busy={busy}
+                  onEditSource={editSource}
                   onUseAI={() => {
                     setMode('extract');
                     setCount(
@@ -1093,12 +1154,14 @@ function OfflineReview({
   busy,
   onSave,
   onUseAI,
+  onEditSource,
 }: {
   draft: OfflineImport;
   setDraft: (draft: OfflineImport) => void;
   busy: string;
   onSave: (questions: Question[]) => Promise<unknown>;
   onUseAI: () => void;
+  onEditSource: () => void;
 }) {
   const [confirmed, setConfirmed] = useState(false);
   const resultRef = useRef<HTMLElement>(null);
@@ -1167,6 +1230,10 @@ function OfflineReview({
               <Button variant="secondary" onClick={onUseAI}>
                 Thử nhận dạng bằng AI <ArrowRight size={16} />
               </Button>
+              <Button variant="secondary" onClick={onEditSource}>
+                <Pencil size={16} />
+                Sửa chữ và đọc lại offline
+              </Button>
               <Button
                 variant="ghost"
                 onClick={() => {
@@ -1216,13 +1283,19 @@ function OfflineReview({
             <span>
               {q.text}
               {q.answerIndex === null && <small className="review-tag">Chưa có đáp án đúng</small>}
-              {new Set(q.options.map((o) => o.trim())).size !== 4 && (
+              {!!q.importWarnings?.length && (
+                <small className="review-tag">Cần kiểm tra cách đọc / ghép câu</small>
+              )}
+              {new Set(q.options.map((o) => o.trim())).size !== q.options.length && (
                 <small className="review-tag">Bản gốc có lựa chọn trùng</small>
               )}
             </span>
             <ChevronDown size={16} />
           </summary>
           <div className="question-preview-body">
+            {!!q.importWarnings?.length && (
+              <div className="notice warning">{q.importWarnings.join(' ')}</div>
+            )}
             {!!q.context && (
               <label className="field">
                 Hướng dẫn / ngữ cảnh
@@ -1269,7 +1342,7 @@ function OfflineReview({
                 }
               >
                 <option value="">Chọn sau khi kiểm tra tài liệu</option>
-                {letters.map((letter, i) => (
+                {letters.slice(0, q.options.length).map((letter, i) => (
                   <option key={i} value={i}>
                     {letter}. {q.options[i]}
                   </option>
@@ -1757,7 +1830,7 @@ function DeckView({
               value={editing.answerIndex}
               onChange={(e) => setEditing({ ...editing, answerIndex: Number(e.target.value) })}
             >
-              {letters.map((l, i) => (
+              {letters.slice(0, editing.options.length).map((l, i) => (
                 <option key={i} value={i}>
                   {l}
                 </option>
@@ -1868,6 +1941,13 @@ function Source({ question: q }: { question: Question }) {
       <blockquote>
         {q.sourceQuote || 'Chưa xác minh được trích đoạn nguồn. Hãy đối chiếu tài liệu gốc.'}
       </blockquote>
+      {q.answerEvidence && (
+        <p className="answer-evidence">
+          <strong>Vị trí đáp án gốc:</strong> {q.answerEvidence.label}
+          <br />
+          {q.answerEvidence.text}
+        </p>
+      )}
     </details>
   );
 }

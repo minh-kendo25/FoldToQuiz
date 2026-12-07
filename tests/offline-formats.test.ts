@@ -84,7 +84,7 @@ test('missing/conflicting answers stay blank, incomplete questions are named and
     ...document(
       'Câu 1. Chọn?\nA. Một B. Hai C. Ba D. Bốn\nĐáp án: A\n' +
         'Câu 2. Chọn tiếp?\nA. Một B. Hai C. Ba D. Bốn\n' +
-        'Câu 3. Thiếu lựa chọn?\nA. Một\nB. Hai\nBẢNG ĐÁP ÁN\n1. B',
+        'Câu 3. Thiếu lựa chọn?\nA. Một\nBẢNG ĐÁP ÁN\n1. B',
     ),
     fileName: 'Bài kiểm tra (3 câu).txt',
   });

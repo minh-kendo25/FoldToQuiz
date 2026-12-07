@@ -1,13 +1,13 @@
 import { readFile, stat } from 'node:fs/promises';
 import path from 'node:path';
-import { randomUUID, createHash } from 'node:crypto';
-import mammoth from 'mammoth';
+import { randomUUID } from 'node:crypto';
 import AdmZip from 'adm-zip';
-import { XMLParser } from 'fast-xml-parser';
 import { createCanvas } from '@napi-rs/canvas';
 import { LocalOCR, type ReadOptions } from './ocr.js';
 import type { DocumentData, SourceUnit } from '../shared/model.js';
-import { pdfText } from './pdf-text.js';
+import { readOffice } from './office-layout.js';
+import { pdfText, hasSubstantialImage } from './pdf-text.js';
+import { mergeTextRows, readingOrder, overlayNative, layoutText } from './layout.js';
 
 const MAX_FILE = 40 * 1024 * 1024;
 const MAX_TEXT = 600_000;
@@ -17,19 +17,6 @@ function inspectZip(buffer: Buffer) {
   if (entries.length > 5000 || entries.reduce((n, e) => n + e.header.size, 0) > 100 * 1024 * 1024)
     throw new Error('Tài liệu giải nén quá lớn. Hãy chia thành các file nhỏ hơn.');
   return zip;
-}
-function xmlText(node: unknown): string[] {
-  if (Array.isArray(node)) return node.flatMap(xmlText);
-  if (!node || typeof node !== 'object') return [];
-  const out: string[] = [];
-  for (const [key, value] of Object.entries(node)) {
-    if (key === 'a:t') {
-      const leaves = Array.isArray(value) ? value : [value];
-      for (const leaf of leaves)
-        if (leaf && typeof leaf === 'object' && '#text' in leaf) out.push(String(leaf['#text']));
-    } else if (key !== ':@') out.push(...xmlText(value));
-  }
-  return out;
 }
 export async function parseDocument(
   filePath: string,
@@ -65,7 +52,7 @@ async function parseContent(
     const result = await ocr.recognize(image, label);
     if (result.confidence < 65 && result.text)
       warnings.push(`${label}: chữ nhận dạng có thể chưa chính xác. Hãy đối chiếu ảnh gốc.`);
-    return result.text;
+    return result;
   };
   if (ext === '.pdf') {
     const { getDocument, OPS } = await import('pdfjs-dist/legacy/build/pdf.mjs');
@@ -82,7 +69,23 @@ async function parseContent(
         const content = await page.getTextContent();
         const operators = await page.getOperatorList();
         const extracted = pdfText(content, operators, OPS);
-        let text = extracted.text;
+        const nativeViewport = page.getViewport({ scale: 1 });
+        const native = mergeTextRows(
+          extracted.segments.map((s) => {
+            const r = [
+              ...nativeViewport.convertToViewportPoint(s.x, s.y - s.height * 0.2),
+              ...nativeViewport.convertToViewportPoint(s.x + s.width, s.y + s.height * 0.8),
+            ];
+            return {
+              text: s.text,
+              x: Math.min(r[0], r[2]),
+              y: Math.min(r[1], r[3]),
+              width: Math.abs(r[2] - r[0]),
+              height: Math.abs(r[3] - r[1]),
+            };
+          }),
+        );
+        let text = layoutText(readingOrder(native)) || extracted.text;
         emphasized += extracted.emphasized;
         let usedOCR = false;
         const imageOperators = new Set([
@@ -90,7 +93,11 @@ async function parseContent(
           OPS.paintInlineImageXObject,
           OPS.paintImageMaskXObject,
         ]);
-        const hasImage = text.length < 80 && operators.fnArray.some((op) => imageOperators.has(op));
+        const hasImage =
+          operators.fnArray.some((op) => imageOperators.has(op)) &&
+          (text.length < 80 ||
+            hasSubstantialImage(operators, OPS, nativeViewport.width * nativeViewport.height));
+        let confidence: number | undefined;
         if (hasImage) {
           const initial = page.getViewport({ scale: 1 });
           const scale = Math.min(2.2, Math.sqrt(4_000_000 / (initial.width * initial.height)));
@@ -105,12 +112,25 @@ async function parseContent(
             canvas.toBuffer('image/png'),
             `Trang ${i}/${doc.numPages}`,
           );
-          if (recognized.length > text.length) {
-            text = recognized;
+          if (recognized.text) {
+            const merged = recognized.lines.length
+              ? overlayNative(
+                  recognized.lines.map((l) => ({
+                    ...l,
+                    x: l.x / scale,
+                    y: l.y / scale,
+                    width: l.width / scale,
+                    height: l.height / scale,
+                  })),
+                  native,
+                )
+              : [];
+            text = merged.length ? layoutText(merged) : recognized.text + '\n' + text;
             usedOCR = true;
+            confidence = recognized.confidence;
           }
         }
-        if (text) units.push({ label: `Trang ${i}${usedOCR ? ' · OCR' : ''}`, text });
+        if (text) units.push({ label: `Trang ${i}${usedOCR ? ' · OCR' : ''}`, text, confidence });
         else warnings.push(`Trang ${i} không nhận dạng được chữ.`);
         length += text.length;
         if (length > MAX_TEXT)
@@ -124,64 +144,8 @@ async function parseContent(
     } finally {
       await task.destroy();
     }
-  } else if (ext === '.docx') {
-    inspectZip(buffer);
-    const result = await mammoth.extractRawText({ buffer });
-    const paragraphs = result.value
-      .split(/\n\s*\n/)
-      .map((t) => t.trim())
-      .filter(Boolean);
-    let text = '';
-    let start = 1;
-    paragraphs.forEach((p, i) => {
-      if (text.length + p.length > 8000 && text) {
-        units.push({ label: `Đoạn ${start}–${i}`, text });
-        text = '';
-        start = i + 1;
-      }
-      text += p + '\n\n';
-    });
-    if (text.trim()) units.push({ label: `Đoạn ${start}–${paragraphs.length}`, text: text.trim() });
-    if (result.messages.length)
-      warnings.push(
-        'Một số định dạng Word không được giữ lại. Kiểm tra công thức, bảng và hình ảnh trong bản gốc.',
-      );
-  } else if (ext === '.pptx') {
-    const zip = inspectZip(buffer);
-    const parser = new XMLParser({
-      preserveOrder: true,
-      ignoreAttributes: false,
-      processEntities: false,
-    });
-    const regular = new XMLParser({ ignoreAttributes: false, processEntities: false });
-    const presentation = zip.getEntry('ppt/presentation.xml');
-    const rels = zip.getEntry('ppt/_rels/presentation.xml.rels');
-    let slidePaths: string[] = [];
-    if (presentation && rels) {
-      const ids = regular.parse(presentation.getData().toString())?.['p:presentation']?.[
-        'p:sldIdLst'
-      ]?.['p:sldId'];
-      const relations = regular.parse(rels.getData().toString())?.Relationships?.Relationship;
-      const rs = relations ? (Array.isArray(relations) ? relations : [relations]) : [];
-      for (const id of ids ? (Array.isArray(ids) ? ids : [ids]) : []) {
-        const rel = rs.find((r: Record<string, string>) => r['@_Id'] === id['@_r:id']);
-        if (rel && rel['@_TargetMode'] !== 'External')
-          slidePaths.push(path.posix.normalize(path.posix.join('ppt', rel['@_Target'])));
-      }
-    }
-    if (!slidePaths.length)
-      slidePaths = zip
-        .getEntries()
-        .map((e) => e.entryName)
-        .filter((n) => /^ppt\/slides\/slide\d+\.xml$/.test(n))
-        .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
-    for (const [i, p] of slidePaths.entries()) {
-      const entry = zip.getEntry(p);
-      if (!entry) continue;
-      const text = xmlText(parser.parse(entry.getData().toString())).join('\n').trim();
-      if (text) units.push({ label: `Slide ${i + 1}`, text });
-      else warnings.push(`Slide ${i + 1} không có văn bản đọc được.`);
-    }
+  } else if (ext === '.docx' || ext === '.pptx') {
+    units = await readOffice(inspectZip(buffer), ext, recognize, warnings, options.signal);
   } else {
     units = [
       {
@@ -193,42 +157,9 @@ async function parseContent(
       },
     ];
   }
-  if (ext === '.docx' || ext === '.pptx') {
-    const zip = inspectZip(buffer);
-    const prefix = ext === '.docx' ? 'word' : 'ppt';
-    const images = zip
-      .getEntries()
-      .filter((entry) =>
-        new RegExp(`^${prefix}/media/[^/]+\\.(?:png|jpe?g|bmp|tiff?|webp)$`, 'i').test(
-          entry.entryName,
-        ),
-      );
-    const seen = new Set<string>();
-    for (const [index, entry] of images.entries()) {
-      options.signal?.throwIfAborted();
-      const label = `Ảnh ${index + 1} trong ${ext === '.docx' ? 'Word' : 'PowerPoint'} · OCR`;
-      const image = entry.getData();
-      const fingerprint = createHash('sha256').update(image).digest('hex');
-      if (seen.has(fingerprint)) continue;
-      seen.add(fingerprint);
-      let text: string;
-      try {
-        text = await recognize(image, label);
-      } catch (error) {
-        if (options.signal?.aborted || ocrCount > 80) throw error;
-        warnings.push(`${label}: không đọc được ảnh này.`);
-        continue;
-      }
-      if (text) units.push({ label, text });
-    }
-    if (images.length)
-      warnings.push(
-        'Văn bản OCR từ ảnh Office được thêm sau phần chữ. Ảnh có thể là logo/biểu đồ; hãy kiểm tra thứ tự và công thức.',
-      );
-  }
   if (ocrCount)
     warnings.push(
-      `Đã OCR ${ocrCount} trang/ảnh trên máy. Chữ mờ, bố cục nhiều cột, chữ viết tay và công thức có thể bị đọc sai.`,
+      `Đã OCR ${ocrCount} trang/ảnh trên máy. OCR lấy phần chữ; hình vẽ/công thức chưa được giữ nguyên trong câu hỏi. Chữ mờ, chữ viết tay và bố cục phức tạp cần đối chiếu bản gốc.`,
     );
   units = units.filter((u) => u.text.trim());
   const characters = units.reduce((n, u) => n + u.text.length, 0);

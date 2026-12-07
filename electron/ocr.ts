@@ -2,6 +2,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
 import { createWorker, OEM, type Worker } from 'tesseract.js';
+import { readingOrder, layoutText, type LayoutLine } from './layout.js';
 
 const require = createRequire(import.meta.url);
 const unpacked = (value: string) => value.replace(/app\.asar([\\/])/, 'app.asar.unpacked$1');
@@ -26,7 +27,7 @@ export class LocalOCR {
       const langPath = unpacked(
         path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../resources/ocr'),
       );
-      this.worker = await createWorker(['vie', 'eng'], OEM.LSTM_ONLY, {
+      this.worker = await createWorker(['vie', 'eng', 'jpn'], OEM.LSTM_ONLY, {
         workerPath,
         langPath,
         gzip: false,
@@ -54,8 +55,33 @@ export class LocalOCR {
       this.removeAbort = () => this.options.signal?.removeEventListener('abort', handler);
     });
     try {
-      const { data } = await Promise.race([worker.recognize(image), aborted]);
-      return { text: data.text.trim(), confidence: data.confidence };
+      const { data } = await Promise.race([
+        worker.recognize(image, {}, { text: true, blocks: true }),
+        aborted,
+      ]);
+      const lines: LayoutLine[] = (data.blocks ?? []).flatMap((b) =>
+        b.paragraphs.flatMap((p) =>
+          p.lines.map((l) => ({
+            text: l.text
+              .trim()
+              .replace(
+                /([\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}])[ \t]+(?=[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}])/gu,
+                '$1',
+              ),
+            x: l.bbox.x0,
+            y: l.bbox.y0,
+            width: l.bbox.x1 - l.bbox.x0,
+            height: l.bbox.y1 - l.bbox.y0,
+            confidence: l.confidence,
+          })),
+        ),
+      );
+      const ordered = readingOrder(lines);
+      return {
+        text: ordered.length ? layoutText(ordered) : data.text.trim(),
+        confidence: data.confidence,
+        lines: ordered,
+      };
     } finally {
       this.removeAbort?.();
     }

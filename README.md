@@ -6,12 +6,12 @@ Tiếng Việt · [English](README.en.md)
 
 Ứng dụng Windows mã nguồn mở giúp chuyển PDF, Word và PowerPoint thành bộ câu hỏi trắc nghiệm bằng Gemini, sử dụng **API key của chính bạn**. Luyện tập, thi thử và ôn lại câu sai ngay trên máy.
 
-> Phiên bản 0.3.0 tự nhận dạng đề sau khi chọn file, hỗ trợ nhiều kiểu đánh số/lựa chọn và bảng đáp án. Kết quả nhập được báo rõ, kèm nút dùng AI khi bố cục chưa nhận được.
+> Phiên bản 0.4.0 đọc đề theo bố cục và vị trí ảnh: ghép câu trong ảnh với đáp án bên ngoài bằng OCR offline Việt/Anh/Nhật. Không cần Gemini/API cho chế độ nhập đề có sẵn.
 
 ## Tải ứng dụng Windows
 
-[![Tải portable — mở dùng ngay](docs/download-portable.svg)](https://github.com/minh-kendo25/Note2Quiz/releases/latest/download/Note2Quiz-0.3.0-x64-portable.exe)
-[![Tải bộ cài Windows](docs/download-setup.svg)](https://github.com/minh-kendo25/Note2Quiz/releases/latest/download/Note2Quiz-0.3.0-x64-setup.exe)
+[![Tải portable — mở dùng ngay](docs/download-portable.svg)](https://github.com/minh-kendo25/Note2Quiz/releases/latest/download/Note2Quiz-0.4.0-x64-portable.exe)
+[![Tải bộ cài Windows](docs/download-setup.svg)](https://github.com/minh-kendo25/Note2Quiz/releases/latest/download/Note2Quiz-0.4.0-x64-setup.exe)
 
 **Windows 10/11 64-bit.** Chọn **portable** để mở dùng thử mà không cần cài đặt, hoặc **bộ cài** để thêm ứng dụng và shortcut vào máy. Không cần cài Node.js khi dùng các file `.exe` này.
 
@@ -30,8 +30,11 @@ Khi nâng cấp từ 0.2.0, hãy lưu bài đang làm và đóng cửa sổ Note
 ## Có gì trong bản này?
 
 - Nhập PDF, `.docx`, `.pptx` và `.txt` (tối đa 40 MB / 600.000 ký tự).
-- OCR tiếng Việt/Anh cho trang PDF scan có ít chữ và ảnh PNG/JPEG/BMP/TIFF/WebP trong Word/PowerPoint. Model đóng gói sẵn, ảnh được xử lý trên máy, không cần key hoặc tải model khi dùng app.
-- Nhận đề đánh số `Câu 1`, `Question 1`, `Q1`, `問1` hoặc `1.`; lựa chọn A–D, a–d, 1–4, ①–④, gồm kiểu ngoặc và ký tự toàn chiều rộng. Đọc bảng đáp án nhiều cột bằng chữ hoặc số; thiếu/không thống nhất thì để trống, không tự đoán.
+- OCR Việt/Anh/Nhật viết ngang, model đóng gói sẵn. Đọc cả PDF scan và trang vừa có chữ vừa có ảnh; ghép với chữ gốc theo vị trí. Không cần key, tải model hay gửi tài liệu lên cloud.
+- Word giữ ảnh đúng vị trí trong nội dung; PowerPoint dùng tọa độ các khối để xếp thứ tự đọc/cột. Câu trong ảnh có thể ghép với đáp án ngoài ảnh; đọc chú thích Word gắn vào ảnh. Ảnh lặp được đọc tại từng vị trí, không xóa mất lần xuất hiện.
+- Đọc nhiều bảng đáp án theo từng phần; giữ vị trí/trích đoạn đáp án để kiểm tra. Câu không đánh số được thử ghép theo nhóm lựa chọn và gắn cờ kiểm tra. Đáp án OCR khó đọc hoặc mâu thuẫn được để trống.
+- Sửa chữ OCR và đọc lại ngay trong app, hoàn toàn offline; file gốc được giữ nguyên.
+- Nhận đề đánh số `Câu 1`, `Question 1`, `Q1`, `問1` hoặc `1.`; từ 2–8 lựa chọn bằng chữ/số, gồm kiểu ngoặc, số khoanh tròn và ký tự toàn chiều rộng. Câu có số lựa chọn khác phần lớn đề được gắn cờ để kiểm tra. Đọc bảng đáp án nhiều cột; thiếu/không thống nhất thì để trống, không tự đoán.
 - Giữ hướng dẫn từng phần, chỉ rõ câu bị bỏ qua và cảnh báo lựa chọn trùng trong bản gốc. Một số gạch chân trong văn bản Nhật của PDF được giữ bằng `【…】`; đây không phải công cụ giữ toàn bộ định dạng PDF. Đề có bố cục khác có thể cần AI và kiểm tra lại.
 - Tạo câu hỏi từ lý thuyết hoặc trích câu trắc nghiệm có sẵn, 4–100 câu mỗi bộ đề.
 - Trích đoạn nguồn kèm nhãn trang, slide hoặc đoạn để đối chiếu.
@@ -95,10 +98,10 @@ Nếu Electron chưa tải runtime sau `npm ci`, chạy `npx install-electron --
 ## Giới hạn hiện tại
 
 - Chưa hỗ trợ `.doc`/`.ppt` cũ hoặc PDF có mật khẩu. Lưu file Office cũ thành `.docx`/`.pptx` trước khi nhập.
-- Mỗi tài liệu tối đa 80 trang/ảnh OCR (PDF có văn bản tối đa 400 trang). PDF scan được phát hiện khi trang có ảnh và ít hơn 80 ký tự trong lớp chữ; bản scan có lớp chữ lỗi dài hơn có thể cần xử lý riêng.
-- OCR có thể sai với chữ viết tay, ảnh mờ, nhiều cột, hình vector và công thức. Ảnh Office được thêm sau phần chữ; chưa khôi phục đầy đủ vị trí ảnh trong bố cục trang/slide. Ảnh EMF/WMF và nội dung nhúng kiểu OLE chưa được OCR.
+- Mỗi tài liệu tối đa 80 trang/ảnh OCR (PDF có văn bản tối đa 400 trang). Trang PDF có ảnh lớn (từ khoảng 3% diện tích trang) cũng được OCR dù có nhiều chữ gốc; ảnh rất nhỏ và lớp chữ lỗi vẫn có thể cần xử lý riêng.
+- OCR có thể sai với chữ viết tay, ảnh mờ, nhiều cột, hình vector và công thức. Word dùng thứ tự neo ảnh trong XML, PowerPoint dùng tọa độ; chữ xoay, khối chồng nhau, bố cục tự do và thứ tự neo ảnh nổi khác thứ tự nhìn thấy vẫn có thể ghép sai. Ảnh EMF/WMF và nội dung nhúng kiểu OLE chưa được OCR.
 - Trích đề offline dùng quy tắc nhận dạng định dạng phổ biến, không tự hiểu lý thuyết hoặc suy luận đáp án. Câu không nhận đủ bốn lựa chọn được bỏ qua và báo số lượng; có thể dùng Gemini hoặc chỉnh tài liệu để nhập lại.
-- Bố cục, bảng phức tạp và công thức có thể mất thông tin khi trích chữ. Có màn hình xem văn bản đã đọc để kiểm tra.
+- Bản nhập hiện giữ phần chữ, chưa giữ nguyên hình minh họa, hình trong đáp án và công thức dưới dạng ảnh. Chỉ tô màu/gạch chân không có nhãn đáp án chưa được coi là đáp án đúng. Bố cục và bảng phức tạp có thể mất thông tin khi trích chữ. Có màn hình xem văn bản đã đọc để kiểm tra.
 - Trích đoạn được kiểm tra có xuất hiện trong phần văn bản gửi AI. Điều này **không chứng minh đáp án đúng về mặt kiến thức**; người dùng vẫn cần kiểm tra.
 - Tài liệu được chia thành các phần. Khi số câu ít hơn số phần, lấy các phần trải đều; không đảm bảo bao phủ toàn bộ kiến thức.
 - Chế độ trích câu có sẵn giữ tối đa số câu đã chọn; có thể tạo ít hơn nếu thiếu nội dung, trùng câu hoặc không đủ dữ kiện. Chưa phải bộ phân tích tất cả định dạng đề thi.

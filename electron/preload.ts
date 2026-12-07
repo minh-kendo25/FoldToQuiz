@@ -6,6 +6,7 @@ const api: DesktopAPI = {
   state: () => ipcRenderer.invoke('state'),
   chooseDocument: () => ipcRenderer.invoke('document:choose'),
   cancelDocument: () => ipcRenderer.invoke('document:cancel'),
+  editSource: (input) => ipcRenderer.invoke('document:edit-source', input),
   extractOffline: (id) => ipcRenderer.invoke('offline:extract', id),
   saveOffline: (input) => ipcRenderer.invoke('offline:save', input),
   onDocumentProgress: (callback) => {

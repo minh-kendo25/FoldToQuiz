@@ -228,6 +228,29 @@ try {
   await expect(
     page.getByRole('heading', { name: 'Đã đọc tài liệu, chưa tách được câu hỏi' }),
   ).toBeVisible();
+  await page.getByRole('button', { name: 'Sửa chữ và đọc lại offline', exact: true }).click();
+  await expect(page.getByRole('dialog')).toBeVisible();
+  await page
+    .getByRole('textbox', { name: 'Văn bản', exact: true })
+    .fill('Câu 1. Chọn số lớn nhất?\nA. Một B. Hai C. Ba D. Bốn E. Năm\nĐáp án: E');
+  await page.getByRole('button', { name: 'Áp dụng và đọc lại', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Đã nhận 1 câu hỏi', exact: true })).toBeVisible();
+  await page.locator('.question-preview').first().locator(':scope > summary').click();
+  await expect(page.getByRole('combobox', { name: 'Đáp án đúng câu 1', exact: true })).toHaveValue(
+    '4',
+  );
+  await page.locator('.source-box').first().locator('summary').click();
+  await expect(page.locator('.answer-evidence')).toContainText('Đã sửa chữ');
+  assertEqual(
+    await readFile(file, 'utf8'),
+    'Cây xanh tạo ra oxy qua quang hợp. Ánh sáng cung cấp năng lượng cho quá trình này.',
+    'source edits must leave the original file intact',
+  );
+  await chooseFile(file);
+  await page.getByRole('button', { name: 'Chọn tài liệu khác', exact: true }).click();
+  await expect(
+    page.getByRole('heading', { name: 'Đã đọc tài liệu, chưa tách được câu hỏi' }),
+  ).toBeVisible();
   await page.screenshot({
     path: path.join(screenshots, 'import-unrecognized.png'),
     fullPage: true,

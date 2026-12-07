@@ -1,7 +1,7 @@
 import type { TextContent, PDFOperatorList } from 'pdfjs-dist/types/src/display/api.js';
 
 type Matrix = number[];
-const multiply = (a: Matrix, b: Matrix): Matrix => [
+export const multiply = (a: Matrix, b: Matrix): Matrix => [
   a[0] * b[0] + a[2] * b[1],
   a[1] * b[0] + a[3] * b[1],
   a[0] * b[2] + a[2] * b[3],
@@ -49,6 +49,7 @@ export function pdfText(
     }
   });
   let emphasized = 0;
+  const segments: { text: string; x: number; y: number; width: number; height: number }[] = [];
   const text = content.items
     .map((item) => {
       if (!('str' in item)) return '';
@@ -92,9 +93,38 @@ export function pdfText(
           }
         }
       }
+      segments.push({
+        text: str,
+        x: item.transform[4],
+        y: item.transform[5],
+        width: item.width,
+        height: item.height,
+      });
       return str + (item.hasEOL ? '\n' : ' ');
     })
     .join('')
     .trim();
-  return { text, emphasized };
+  return { text, emphasized, segments };
+}
+
+export function hasSubstantialImage(
+  operators: PDFOperatorList,
+  ops: Record<string, number>,
+  pageArea: number,
+) {
+  let matrix = [1, 0, 0, 1, 0, 0];
+  const stack: number[][] = [];
+  let largest = 0;
+  operators.fnArray.forEach((op, i) => {
+    const args = operators.argsArray[i];
+    if (op === ops.save || op === ops.paintFormXObjectBegin) {
+      stack.push([...matrix]);
+      if (op === ops.paintFormXObjectBegin && args?.[0]) matrix = multiply(matrix, args[0]);
+    } else if (op === ops.restore || op === ops.paintFormXObjectEnd)
+      matrix = stack.pop() ?? [1, 0, 0, 1, 0, 0];
+    else if (op === ops.transform) matrix = multiply(matrix, args);
+    else if (op === ops.paintImageXObject || op === ops.paintInlineImageXObject)
+      largest = Math.max(largest, Math.abs(matrix[0] * matrix[3] - matrix[1] * matrix[2]));
+  });
+  return largest >= pageArea * 0.03;
 }

@@ -198,6 +198,32 @@ function register() {
   handle('document:cancel', () => {
     documentController?.abort();
   });
+  handle('document:edit-source', (input) => {
+    const value = z
+      .object({
+        documentId: idSchema,
+        index: z.number().int().min(0).max(20000),
+        text: z.string().max(600000),
+      })
+      .parse(input);
+    const doc = documents.get(value.documentId);
+    if (!doc || !doc.units[value.index]) throw new Error('Chọn lại tài liệu trước.');
+    const units = doc.units.map((u, i) =>
+      i === value.index
+        ? {
+            ...u,
+            text: value.text,
+            confidence: undefined,
+            label: u.label.replace(/ · Đã sửa chữ$/, '').slice(0, 180) + ' · Đã sửa chữ',
+          }
+        : u,
+    );
+    const characters = units.reduce((n, u) => n + u.text.length, 0);
+    if (characters > 600000) throw new Error('Văn bản tối đa 600.000 ký tự.');
+    const updated = { ...doc, units, characters };
+    documents.set(doc.id, updated);
+    return updated;
+  });
   handle('offline:extract', (input) => {
     const doc = documents.get(idSchema.parse(input));
     if (!doc) throw new Error('Chọn lại tài liệu trước.');

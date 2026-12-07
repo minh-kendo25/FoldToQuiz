@@ -1,16 +1,29 @@
 import { z } from 'zod';
 
-export const questionSchema = z.object({
-  id: z.string().min(1).max(100),
-  text: z.string().trim().min(1).max(5000),
-  context: z.string().max(2000).optional(),
-  options: z.array(z.string().trim().min(1).max(2000)).length(4),
-  answerIndex: z.number().int().min(0).max(3),
-  explanation: z.string().max(8000),
-  sourceLabel: z.string().max(200),
-  sourceQuote: z.string().max(8000),
-  needsReview: z.boolean(),
-});
+export const questionSchema = z
+  .object({
+    id: z.string().min(1).max(100),
+    text: z.string().trim().min(1).max(5000),
+    context: z.string().max(2000).optional(),
+    options: z.array(z.string().trim().min(1).max(2000)).min(2).max(8),
+    answerIndex: z.number().int().min(0).max(7),
+    explanation: z.string().max(8000),
+    sourceLabel: z.string().max(200),
+    sourceQuote: z.string().max(8000),
+    needsReview: z.boolean(),
+    importWarnings: z.array(z.string().max(400)).max(8).optional(),
+    answerEvidence: z
+      .object({
+        kind: z.enum(['inline', 'table']),
+        label: z.string().max(200),
+        text: z.string().max(500),
+      })
+      .optional(),
+  })
+  .refine((q) => q.answerIndex < q.options.length, {
+    message: 'Đáp án nằm ngoài số lựa chọn của câu hỏi.',
+    path: ['answerIndex'],
+  });
 export type Question = z.infer<typeof questionSchema>;
 export type OfflineQuestion = Omit<Question, 'answerIndex'> & { answerIndex: number | null };
 export type OfflineImport = {
@@ -26,7 +39,7 @@ export type OfflineImport = {
 export const sessionSchema = z.object({
   mode: z.enum(['practice', 'exam', 'wrong']),
   questionIds: z.array(z.string()).max(500),
-  answers: z.record(z.string(), z.number().int().min(0).max(3)),
+  answers: z.record(z.string(), z.number().int().min(0).max(7)),
   index: z.number().int().min(0),
   submitted: z.boolean(),
 });
@@ -42,7 +55,7 @@ export const deckSchema = z.object({
     z.object({
       correct: z.boolean(),
       attempts: z.number().int().min(1),
-      lastAnswer: z.number().int().min(-1).max(3),
+      lastAnswer: z.number().int().min(-1).max(7),
     }),
   ),
   session: sessionSchema.nullable(),
@@ -65,7 +78,7 @@ export type KeyInfo = {
   until?: number;
   message?: string;
 };
-export type SourceUnit = { label: string; text: string };
+export type SourceUnit = { label: string; text: string; confidence?: number };
 export type DocumentData = {
   id: string;
   fileName: string;
@@ -100,6 +113,7 @@ export interface DesktopAPI {
   state(): Promise<AppState>;
   chooseDocument(): Promise<DocumentData | null>;
   cancelDocument(): Promise<void>;
+  editSource(input: { documentId: string; index: number; text: string }): Promise<DocumentData>;
   onDocumentProgress(callback: (message: string) => void): () => void;
   extractOffline(documentId: string): Promise<OfflineImport>;
   saveOffline(input: {

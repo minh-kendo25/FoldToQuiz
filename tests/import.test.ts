@@ -72,7 +72,7 @@ test('offline extraction reads a separate answer table and skips incomplete ques
     document([
       {
         label: 'Văn bản',
-        text: '1. Câu có bốn lựa chọn?\nA. A1\nB. B1\nC. C1\nD. D1\n2. Câu thiếu lựa chọn?\nA. A2\nB. B2\nBẢNG ĐÁP ÁN\n1. C 2. A',
+        text: '1. Câu có bốn lựa chọn?\nA. A1\nB. B1\nC. C1\nD. D1\n2. Câu thiếu lựa chọn?\nA. A2\nBẢNG ĐÁP ÁN\n1. C 2. A',
       },
     ]),
   );
