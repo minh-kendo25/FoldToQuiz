@@ -97,6 +97,7 @@ Nếu Electron chưa tải runtime sau `npm ci`, chạy `npx install-electron --
 
 ## Giới hạn hiện tại
 
+- Hiện chấm một đáp án đúng mỗi câu. Nguồn ghi nhiều đáp án (ví dụ A,C) được báo chưa hỗ trợ, không tự lấy đáp án đầu để chấm.
 - Chưa hỗ trợ `.doc`/`.ppt` cũ hoặc PDF có mật khẩu. Lưu file Office cũ thành `.docx`/`.pptx` trước khi nhập.
 - Mỗi tài liệu tối đa 80 trang/ảnh OCR (PDF có văn bản tối đa 400 trang). Trang PDF có ảnh lớn (từ khoảng 3% diện tích trang) cũng được OCR dù có nhiều chữ gốc; ảnh rất nhỏ và lớp chữ lỗi vẫn có thể cần xử lý riêng.
 - OCR có thể sai với chữ viết tay, ảnh mờ, nhiều cột, hình vector và công thức. Word dùng thứ tự neo ảnh trong XML, PowerPoint dùng tọa độ; chữ xoay, khối chồng nhau, bố cục tự do và thứ tự neo ảnh nổi khác thứ tự nhìn thấy vẫn có thể ghép sai. Ảnh EMF/WMF và nội dung nhúng kiểu OLE chưa được OCR.

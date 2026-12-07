@@ -22,6 +22,10 @@ const answerIndex = (s: string) => {
       ? Number(c) - 1
       : '①②③④⑤⑥⑦⑧'.indexOf(c);
 };
+const extraAnswer = (text: string, end: number) =>
+  text
+    .slice(end)
+    .match(/^\s*(?:[,;/&+–-]|\b(?:và|and)\b)\s*([A-Ha-h1-8①②③④⑤⑥⑦⑧])(?=$|[\s,;/&+–-])/iu)?.[1];
 type Marker = { index: number; end: number; value: number; family: 'letter' | 'number' };
 function markers(text: string): Marker[] {
   return [
@@ -67,7 +71,7 @@ export function extractOffline(document: DocumentData): OfflineImport {
     );
   type Row = (typeof rows)[number];
   const bodyRows: Row[] = [];
-  const answerTable = new Map<string, { value: number; row: Row }[]>();
+  const answerTable = new Map<string, { value: number; row: Row; multiple?: boolean }[]>();
   let inTable = false;
   let scope = 0;
   for (const row of rows) {
@@ -91,7 +95,8 @@ export function extractOffline(document: DocumentData): OfflineImport {
       for (const match of row.text.matchAll(tablePair)) {
         const n = String(Number(match[1]));
         const values = answerTable.get(n) ?? [];
-        values.push({ value: answerIndex(match[2]), row });
+        const extra = extraAnswer(row.text, match.index + match[0].length);
+        values.push({ value: answerIndex(match[2]), row, multiple: !!extra });
         answerTable.set(n, values);
       }
     } else bodyRows.push(row);
@@ -216,6 +221,17 @@ export function extractOffline(document: DocumentData): OfflineImport {
     const repeated = starts.filter((s) => s.number === start.number).length > 1;
     const entries =
       repeated && ownEntries.length ? ownEntries : repeated && local ? [] : allEntries;
+    if (
+      localMatches.some((m) => extraAnswer(body, m.index + m[0].length)) ||
+      entries.some((e) => e.multiple)
+    ) {
+      skipped.push({
+        number: start.number,
+        reason:
+          'Nguồn ghi nhiều đáp án đúng. Chế độ hiện tại chấm một đáp án, nên chưa nhập câu này.',
+      });
+      continue;
+    }
     const table = new Set(entries.map((e) => e.value));
     const tableValue = table.size === 1 ? [...table][0] : null;
     const localValues = new Set(localMatches.map((m) => answerIndex(m[1])));

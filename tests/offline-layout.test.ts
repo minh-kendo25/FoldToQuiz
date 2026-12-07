@@ -342,3 +342,23 @@ test('offline questions support two to eight choices, retain numeric options and
   const invalid = extractOffline(doc('Question 1. Choose?\nA. One B. Two\nAnswer: D'));
   assert.equal(invalid.questions[0].answerIndex, null);
 });
+
+test('multi-answer questions are reported as unsupported rather than silently graded using the first answer', () => {
+  for (const suffix of ['\nAnswer: A, C', '\nAnswer: A and C', '\nBẢNG ĐÁP ÁN\n1. A,C']) {
+    const quiz = extractOffline(doc(question + suffix));
+    assert.equal(quiz.questions.length, 0);
+    assert.match(quiz.report.skipped[0].reason, /nhiều đáp án đúng/);
+  }
+  const normal = extractOffline(
+    doc(
+      question +
+        '\n' +
+        question.replace('Question 1.', 'Question 2.') +
+        '\nBẢNG ĐÁP ÁN\n1. B, 2. D',
+    ),
+  );
+  assert.deepEqual(
+    normal.questions.map((q) => q.answerIndex),
+    [1, 3],
+  );
+});

@@ -83,6 +83,7 @@ See Google's [rate limits](https://ai.google.dev/gemini-api/docs/rate-limits). F
 
 ## Current limits
 
+- One correct answer per question is currently supported. Explicit multi-answer keys (e.g. A,C) are reported as unsupported rather than silently graded with the first answer.
 - No password-protected PDFs or legacy `.doc`/`.ppt` support. OCR is limited to 80 pages/images per document; text PDFs can have up to 400 pages.
 - OCR handles raster images, not the meaning of diagrams or equations. Blurry scans, handwriting, multiple columns, EMF/WMF, OLE objects, and complex formulas may fail. Word uses XML image anchors; PowerPoint uses shape coordinates. Floating objects, rotations, overlapping shapes and freeform layouts may still have ambiguous reading order.
 - PDF OCR is also triggered for substantial images (about 3% of page area), even when a native text layer exists. Small images or corrupted text layers may still need preprocessing.
