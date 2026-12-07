@@ -8,9 +8,11 @@ An open-source Windows desktop app that turns study materials into interactive q
 
 ## Download for Windows
 
-**[Download portable — no installation required](https://github.com/minh-kendo25/Note2Quiz/releases/latest/download/Note2Quiz-0.2.0-x64-portable.exe)** · **[Download Windows installer](https://github.com/minh-kendo25/Note2Quiz/releases/latest/download/Note2Quiz-0.2.0-x64-setup.exe)**
+**[Download portable — no installation required](https://github.com/minh-kendo25/Note2Quiz/releases/latest/download/Note2Quiz-0.2.1-x64-portable.exe)** · **[Download Windows installer](https://github.com/minh-kendo25/Note2Quiz/releases/latest/download/Note2Quiz-0.2.1-x64-setup.exe)**
 
 Windows 10/11 x64. No Node.js installation is needed for these executables. See [all releases and SHA-256 checksums](https://github.com/minh-kendo25/Note2Quiz/releases). Private repository downloads require signing in with an account that has access.
+
+Version 0.2.1 isolates each portable extraction directory, preventing a second launch from deleting PDF/OCR files used by the first. It also adds an extraction splash and ZIP payloads for faster startup. Save your work and close older versions before opening the update; existing quizzes and encrypted keys are retained.
 
 Open the app → **Cài đặt AI** → add your API key → **Tạo bộ đề**. A sample quiz is included to try the UI without a key. This first build is unsigned; Gemini integration has been tested with mocked responses, not a live API key.
 
@@ -53,6 +55,8 @@ npm run test:e2e
 npm run dist
 npm run dist:portable
 ```
+
+Run `npm run test:portable` after packaging. It launches the actual portable executable twice with the same isolated profile, waits for the second launcher to exit, then verifies that the first instance can still read a PDF and perform real local OCR. This test does not inject Playwright's Electron loader.
 
 Windows executables are written to `release/`. Local builds are unsigned. Tests use an isolated data directory and mocked Gemini responses, never real API credentials.
 

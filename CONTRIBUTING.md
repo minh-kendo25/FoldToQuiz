@@ -10,4 +10,6 @@ Cảm ơn bạn đã giúp ứng dụng dễ học và dễ dùng hơn.
 
 Không đưa API key thật, file thư viện cá nhân, tài liệu có bản quyền không được phép chia sẻ hoặc dữ liệu riêng tư vào commit, screenshot, issue hay log. Các test Gemini phải dùng fetch giả, không gọi API thật.
 
+Nếu sửa phần đóng gói, cần tạo bản portable rồi chạy `npm run test:portable`. Các lần mở phải dùng thư mục giải nén riêng; phiên thứ hai đóng không được làm mất file PDF/OCR của phiên đầu.
+
 Khi báo lỗi, ghi rõ phiên bản Windows, phiên bản Note2Quiz, loại tài liệu và các bước tái hiện. Nếu gửi tài liệu mẫu, hãy tạo một ví dụ tối giản bạn có quyền chia sẻ.

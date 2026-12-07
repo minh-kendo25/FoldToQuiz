@@ -6,14 +6,16 @@ Tiếng Việt · [English](README.en.md)
 
 Ứng dụng Windows mã nguồn mở giúp chuyển PDF, Word và PowerPoint thành bộ câu hỏi trắc nghiệm bằng Gemini, sử dụng **API key của chính bạn**. Luyện tập, thi thử và ôn lại câu sai ngay trên máy.
 
-> Phiên bản 0.2.0: chuyển đề không cần key, OCR offline và dán nhiều key cùng lúc. Luôn đối chiếu câu hỏi và đáp án với tài liệu gốc.
+> Phiên bản 0.2.1 sửa lỗi mở portable nhiều lần làm mất file PDF/OCR, thêm màn hình chờ và giải nén nhanh hơn. Có chuyển đề không cần key, OCR offline và dán nhiều key cùng lúc.
 
 ## Tải ứng dụng Windows
 
-[![Tải portable — mở dùng ngay](docs/download-portable.svg)](https://github.com/minh-kendo25/Note2Quiz/releases/latest/download/Note2Quiz-0.2.0-x64-portable.exe)
-[![Tải bộ cài Windows](docs/download-setup.svg)](https://github.com/minh-kendo25/Note2Quiz/releases/latest/download/Note2Quiz-0.2.0-x64-setup.exe)
+[![Tải portable — mở dùng ngay](docs/download-portable.svg)](https://github.com/minh-kendo25/Note2Quiz/releases/latest/download/Note2Quiz-0.2.1-x64-portable.exe)
+[![Tải bộ cài Windows](docs/download-setup.svg)](https://github.com/minh-kendo25/Note2Quiz/releases/latest/download/Note2Quiz-0.2.1-x64-setup.exe)
 
 **Windows 10/11 64-bit.** Chọn **portable** để mở dùng thử mà không cần cài đặt, hoặc **bộ cài** để thêm ứng dụng và shortcut vào máy. Không cần cài Node.js khi dùng các file `.exe` này.
+
+Khi nâng cấp từ 0.2.0, hãy lưu bài đang làm và đóng cửa sổ Note2Quiz cũ trước khi mở bản mới. Bộ đề và key mã hóa trong dữ liệu ứng dụng vẫn được giữ nguyên.
 
 [Xem các bản phát hành và mã SHA-256](https://github.com/minh-kendo25/Note2Quiz/releases). Nếu repo đang private, bạn cần đăng nhập GitHub bằng tài khoản có quyền truy cập để tải.
 
@@ -62,6 +64,8 @@ Bộ cài `.exe` nằm trong `release/`. Để tạo bản chạy không cần c
 ```powershell
 npm run dist:portable
 ```
+
+Sau khi đóng gói portable, chạy `npm run test:portable`. Kiểm thử này mở file portable thật, mở lần thứ hai, đợi phiên thứ hai kết thúc rồi kiểm tra PDF và OCR ở phiên đầu vẫn hoạt động; không dùng bộ nạp Electron của Playwright.
 
 Bản tự build chưa có chữ ký nhà phát hành. Electron cần tải binary khi cài dependency lần đầu. Bộ cài Windows được build trên Windows.
 
@@ -121,3 +125,7 @@ Giao diện renderer chạy sandbox, context isolation, không có Node integrat
 [MIT](LICENSE).
 
 Dữ liệu OCR từ Tesseract `tessdata_fast` dùng [Apache License 2.0](resources/ocr/LICENSE); nguồn và SHA-256 nằm trong [resources/ocr/README.md](resources/ocr/README.md).
+
+### Lưu ý cho người sửa đóng gói
+
+Repo ghim `electron-builder` 26.18.1. Trong implementation của phiên bản này, `portable.unpackDirName: true` bỏ define `UNPACK_DIR_NAME` để template dùng `$PLUGINSDIR\app` riêng cho mỗi lần chạy. Tài liệu một số phiên bản mô tả boolean theo cách khác; khi nâng cấp builder, phải chạy kiểm thử portable thật để xác nhận không dùng chung thư mục TEMP. Không đặt thư mục giải nén cố định giữa các phiên.

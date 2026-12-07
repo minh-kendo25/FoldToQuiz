@@ -46,6 +46,17 @@ async function readDocument(file: string) {
     documents.clear();
     documents.set(doc.id, doc);
     return doc;
+  } catch (error) {
+    if (documentController.signal.aborted) throw new Error('Đã dừng đọc tài liệu.');
+    const failure = error as NodeJS.ErrnoException;
+    if (failure.code === 'ENOENT') {
+      if (failure.path?.includes('app.asar.unpacked'))
+        throw new Error(
+          'Một thành phần của ứng dụng đang bị thiếu. Hãy dùng bản Note2Quiz mới nhất và đóng các bản portable cũ trước khi mở lại.',
+        );
+      throw new Error('Không tìm thấy tài liệu tại vị trí đã chọn. Hãy chọn lại file.');
+    }
+    throw error;
   } finally {
     documentController = null;
     if (!window.isDestroyed()) window.webContents.send('document:progress', '');

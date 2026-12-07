@@ -3,3 +3,4 @@
 *.ico binary
 *.exe binary
 *.traineddata binary
+*.bmp binary
