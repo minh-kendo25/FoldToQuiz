@@ -14,8 +14,8 @@
     "start": "electron .",
     "test": "tsx --test tests/*.test.ts",
     "test:e2e": "npm run build && tsx scripts/smoke.ts",
-    "dist": "npm run build && electron-builder --win nsis --x64",
-    "dist:portable": "npm run build && electron-builder --win portable --x64",
+    "dist": "npm run build && electron-builder --win nsis --x64 --publish never",
+    "dist:portable": "npm run build && electron-builder --win portable --x64 --publish never",
     "format": "prettier --write .",
     "format:check": "prettier --check ."
   },
