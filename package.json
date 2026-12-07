@@ -1,0 +1,84 @@
+{
+  "name": "note2quiz",
+  "version": "0.1.0",
+  "description": "Turn study materials into interactive quizzes with your own Gemini API key.",
+  "private": true,
+  "type": "module",
+  "main": "dist-electron/main.js",
+  "author": "Note2Quiz contributors",
+  "license": "MIT",
+  "scripts": {
+    "dev": "node scripts/dev.mjs",
+    "typecheck": "tsc --noEmit",
+    "build": "npm run typecheck && vite build && node scripts/build.mjs",
+    "start": "electron .",
+    "test": "tsx --test tests/*.test.ts",
+    "test:e2e": "npm run build && tsx scripts/smoke.ts",
+    "dist": "npm run build && electron-builder --win nsis --x64",
+    "dist:portable": "npm run build && electron-builder --win portable --x64",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
+  },
+  "build": {
+    "appId": "org.note2quiz.desktop",
+    "productName": "Note2Quiz",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "dist/**",
+      "dist-electron/**",
+      "package.json"
+    ],
+    "asar": true,
+    "win": {
+      "target": "nsis",
+      "signAndEditExecutable": true,
+      "icon": "build/icon.ico"
+    },
+    "portable": {
+      "artifactName": "Note2Quiz-${version}-${arch}-portable.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true
+    },
+    "artifactName": "Note2Quiz-${version}-${arch}-setup.${ext}"
+  },
+  "dependencies": {
+    "adm-zip": "^0.6.1",
+    "fast-xml-parser": "^5.12.1",
+    "lucide-react": "^1.88.0",
+    "mammoth": "^1.13.1",
+    "pdfjs-dist": "^6.5.438",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.65.2",
+    "@types/adm-zip": "^0.5.8",
+    "@types/node": "^26.6.11",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "electron": "^45.6.1",
+    "electron-builder": "^26.18.0",
+    "esbuild": "^0.28.2",
+    "pdf-lib": "^1.17.1",
+    "prettier": "^3.10.2",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.1"
+  },
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "overrides": {
+    "tar": "8.1.4",
+    "minimatch": "11.0.10",
+    "@electron/asar": "4.3.4",
+    "rimraf": "6.1.4"
+  }
+}

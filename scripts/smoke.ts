@@ -1,0 +1,270 @@
+import {
+  _electron as electron,
+  expect,
+  type ElectronApplication,
+  type Page,
+} from '@playwright/test';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import path from 'node:path';
+import { randomUUID } from 'node:crypto';
+import { PDFDocument, StandardFonts } from 'pdf-lib';
+
+const root = path.resolve(import.meta.dirname, '..');
+const profile = path.join(root, 'work', 'smoke-' + randomUUID());
+const screenshots = path.join(root, 'work', 'screenshots');
+await mkdir(screenshots, { recursive: true });
+await mkdir(profile, { recursive: true });
+const env: Record<string, string> = Object.fromEntries(
+  Object.entries({ ...process.env, NOTE2QUIZ_TEST_PROFILE: profile }).filter(
+    (entry): entry is [string, string] => typeof entry[1] === 'string',
+  ),
+);
+delete env.ELECTRON_RUN_AS_NODE;
+let application!: ElectronApplication;
+let page!: Page;
+const errors: string[] = [];
+async function launch() {
+  application = await electron.launch({
+    ...(process.env.NOTE2QUIZ_EXECUTABLE
+      ? { executablePath: process.env.NOTE2QUIZ_EXECUTABLE, args: [] }
+      : { args: [root] }),
+    env: { ...env, NOTE2QUIZ_DATA_DIR: profile },
+    timeout: 30000,
+  });
+  page = await application.firstWindow();
+  page.on('pageerror', (e) => errors.push(e.message));
+  await expect(page.getByRole('heading', { name: 'Hôm nay, mình ôn gì?' })).toBeVisible();
+}
+async function state() {
+  return page.evaluate(() => window.note2quiz.state());
+}
+async function chooseFile(filePath: string) {
+  await application.evaluate(({ dialog }, p) => {
+    dialog.showOpenDialog = (async () => ({
+      canceled: false,
+      filePaths: [p],
+    })) as typeof dialog.showOpenDialog;
+  }, filePath);
+}
+try {
+  await launch();
+  await page.screenshot({ path: path.join(screenshots, '01-library-empty.png'), fullPage: true });
+  await page.getByRole('button', { name: 'Thử bộ đề mẫu' }).click();
+  await expect(page.getByRole('heading', { name: 'Khởi động cùng Note2Quiz' })).toBeVisible();
+  await page.getByRole('button', { name: /Luyện tập Biết đúng/ }).click();
+  await expect(page.locator('.answer-option')).toHaveCount(4);
+  let current = await state();
+  let deck = current.decks[0];
+  let question = deck.questions.find((q) => q.id === deck.session!.questionIds[0])!;
+  await page
+    .locator('.answer-option')
+    .nth((question.answerIndex + 1) % 4)
+    .click();
+  await expect(page.locator('.answer-feedback')).toContainText('Chưa đúng');
+  await page.screenshot({ path: path.join(screenshots, '02-practice.png'), fullPage: true });
+  await application.close();
+  await launch();
+  await page.getByRole('button', { name: 'Khởi động cùng Note2Quiz', exact: true }).click();
+  await page.getByRole('button', { name: 'Học tiếp', exact: true }).click();
+  await expect(page.locator('.answer-feedback')).toContainText('Chưa đúng');
+  await page.getByRole('button', { name: 'Kết thúc', exact: true }).click();
+  await page.getByRole('button', { name: 'Xem kết quả', exact: true }).last().click();
+  await expect(page.getByRole('heading', { name: 'Thêm một bước tiến!' })).toBeVisible();
+  await page.getByRole('button', { name: 'Về bộ đề', exact: true }).first().click();
+  await page.getByRole('button', { name: /Ôn câu sai/ }).click();
+  await expect(page.locator('.answer-option')).toHaveCount(4);
+  current = await state();
+  deck = current.decks[0];
+  assertEqual(deck.session!.questionIds.length, 1, 'wrong review only contains incorrect answers');
+  question = deck.questions.find((q) => q.id === deck.session!.questionIds[0])!;
+  await page.locator('.answer-option').nth(question.answerIndex).click();
+  await expect(page.locator('.answer-feedback')).toContainText('Chính xác');
+  await page.getByRole('button', { name: 'Xem kết quả', exact: true }).click();
+  await page.getByRole('button', { name: 'Xem kết quả', exact: true }).last().click();
+  await page.getByRole('button', { name: 'Về bộ đề', exact: true }).first().click();
+  await page.getByRole('button', { name: /Thi thử Làm hết/ }).click();
+  current = await state();
+  deck = current.decks[0];
+  question = deck.questions.find((q) => q.id === deck.session!.questionIds[0])!;
+  await page.locator('.answer-option').nth(question.answerIndex).click();
+  await expect(page.locator('.answer-feedback')).toHaveCount(0);
+  await expect(page.locator('.answer-option.correct')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Nộp bài', exact: true }).click();
+  await page.getByRole('button', { name: 'Xem kết quả', exact: true }).click();
+  await expect(page.locator('.result-score')).toContainText('1');
+  await page.screenshot({ path: path.join(screenshots, '03-results.png'), fullPage: true });
+  // Use fake keys and an in-process fake Gemini response; no external API requests.
+  await page.getByRole('button', { name: 'Cài đặt AI', exact: true }).click();
+  const fakeKey = 'AIza' + 'a'.repeat(35);
+  await page.getByRole('textbox', { name: 'API key', exact: true }).fill(fakeKey);
+  await page.getByRole('textbox', { name: /Nhóm project/ }).fill('smoke-test');
+  await page.getByRole('button', { name: 'Thêm key', exact: true }).click();
+  await expect(page.locator('.key-row')).toHaveCount(1);
+  const saved = await readFile(path.join(profile, 'library.json'), 'utf8');
+  if (saved.includes(fakeKey)) throw new Error('Plaintext API key leaked to disk');
+  if (JSON.stringify(await state()).includes(fakeKey))
+    throw new Error('Plaintext API key leaked to renderer state');
+  await application.evaluate(() => {
+    globalThis.fetch = async () =>
+      new Response(
+        JSON.stringify({
+          candidates: [
+            {
+              finishReason: 'STOP',
+              content: {
+                parts: [
+                  {
+                    text: JSON.stringify({
+                      questions: Array.from({ length: 4 }, (_, i) => ({
+                        text: `Câu kiểm tra tích hợp ${i + 1}: Cây xanh tạo ra khí gì?`,
+                        options: ['Oxy', 'Nitơ', 'Heli', 'Neon'],
+                        answerIndex: 0,
+                        explanation: 'Tài liệu nêu cây xanh tạo ra oxy qua quang hợp.',
+                        sourceLabel: 'Văn bản',
+                        sourceQuote: 'Cây xanh tạo ra oxy qua quang hợp.',
+                      })),
+                    }),
+                  },
+                ],
+              },
+            },
+          ],
+        }),
+        { status: 200 },
+      );
+  });
+  await page.screenshot({ path: path.join(screenshots, '04-settings.png'), fullPage: true });
+  const file = path.join(profile, 'lesson.txt');
+  await writeFile(
+    file,
+    'Cây xanh tạo ra oxy qua quang hợp. Ánh sáng cung cấp năng lượng cho quá trình này.',
+  );
+  await chooseFile(file);
+  await page.getByRole('button', { name: 'Tạo bộ đề mới', exact: true }).click();
+  const pdf = await PDFDocument.create();
+  const font = await pdf.embedFont(StandardFonts.Helvetica);
+  pdf.addPage().drawText('Photosynthesis produces oxygen.', { x: 50, y: 700, font });
+  const pdfPath = path.join(profile, 'lesson.pdf');
+  await writeFile(pdfPath, await pdf.save());
+  await chooseFile(pdfPath);
+  await page.getByRole('button', { name: 'Chọn tài liệu', exact: true }).click();
+  await expect(page.locator('.drop-zone')).toContainText('lesson.pdf');
+  await chooseFile(file);
+  await page.getByRole('button', { name: 'Chọn tài liệu khác', exact: true }).click();
+  await expect(page.locator('.drop-zone')).toContainText('lesson.txt');
+  await page.getByRole('spinbutton', { name: 'Số câu hỏi' }).fill('4');
+  await page.screenshot({ path: path.join(screenshots, '05-create.png'), fullPage: true });
+  await page.getByRole('button', { name: 'Tạo câu hỏi', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Xem bộ đề', exact: true })).toBeVisible({
+    timeout: 15000,
+  });
+  await page.getByRole('button', { name: 'Xem bộ đề', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'lesson', exact: true })).toBeVisible();
+  current = await state();
+  const generated = current.decks.find((d) => d.title === 'lesson')!;
+  assertEqual(generated.questions.length, 4, 'full generation pipeline');
+  assertEqual(generated.questions.filter((q) => q.needsReview).length, 0, 'source matching');
+  // Export via a mocked native save dialog, then import the actual exported file.
+  const exported = path.join(profile, 'shared.n2q.json');
+  await application.evaluate(({ dialog }, p) => {
+    dialog.showSaveDialog = (async () => ({
+      canceled: false,
+      filePath: p,
+    })) as typeof dialog.showSaveDialog;
+  }, exported);
+  await page.getByRole('button', { name: 'Xuất bộ đề', exact: true }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'Đã xuất bộ đề' })).toBeVisible();
+  const shared = JSON.parse(await readFile(exported, 'utf8'));
+  assertEqual(Object.keys(shared.deck.results).length, 0, 'export excludes personal results');
+  if (JSON.stringify(shared).includes(fakeKey)) throw new Error('Export leaked key');
+  await page
+    .getByRole('button', { name: /Bộ đề của tôi/ })
+    .first()
+    .click();
+  await chooseFile(exported);
+  await page.getByRole('button', { name: 'Nhập bộ đề', exact: true }).click();
+  await expect(page.locator('.deck-card')).toHaveCount(3);
+  await page.screenshot({ path: path.join(screenshots, '06-library.png'), fullPage: true });
+  // Exercise HTTP 429 -> saved paused job -> restart -> resume without redoing completed work.
+  await application.evaluate(() => {
+    globalThis.fetch = async () =>
+      new Response(JSON.stringify({ error: { details: [{ retryDelay: '1s' }] } }), { status: 429 });
+  });
+  await chooseFile(file);
+  await page.getByRole('button', { name: 'Tạo bộ đề mới', exact: true }).click();
+  await page.getByRole('button', { name: 'Chọn tài liệu khác', exact: true }).click();
+  await page.getByRole('button', { name: 'Tạo câu hỏi', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Phiên tạo đề đã tạm dừng' })).toBeVisible({
+    timeout: 15000,
+  });
+  await application.close();
+  await launch();
+  await page.getByRole('button', { name: 'Tạo bộ đề mới', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Phiên tạo đề đã tạm dừng' })).toBeVisible();
+  await application.evaluate(() => {
+    globalThis.fetch = async () =>
+      new Response(
+        JSON.stringify({
+          candidates: [
+            {
+              finishReason: 'STOP',
+              content: {
+                parts: [
+                  {
+                    text: JSON.stringify({
+                      questions: [
+                        {
+                          text: 'Câu sau khôi phục?',
+                          options: ['Oxy', 'Nitơ', 'Heli', 'Neon'],
+                          answerIndex: 0,
+                          explanation: 'Theo tài liệu.',
+                          sourceLabel: 'Văn bản',
+                          sourceQuote: 'Cây xanh tạo ra oxy qua quang hợp.',
+                        },
+                      ],
+                    }),
+                  },
+                ],
+              },
+            },
+          ],
+        }),
+        { status: 200 },
+      );
+  });
+  await expect
+    .poll(
+      async () => {
+        const current = await state();
+        return current.keys.every((key) => !key.until || key.until <= Date.now());
+      },
+      { timeout: 5000 },
+    )
+    .toBe(true);
+  await page.getByRole('button', { name: 'Tiếp tục', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Xem bộ đề', exact: true })).toBeVisible({
+    timeout: 15000,
+  });
+  // At the supported minimum window size, the layout must not overflow horizontally.
+  await application.evaluate(({ BrowserWindow }) =>
+    BrowserWindow.getAllWindows()[0].setSize(900, 680),
+  );
+  const overflow = await page.evaluate(
+    () => document.documentElement.scrollWidth > window.innerWidth,
+  );
+  assertEqual(overflow, false, 'minimum-size layout');
+  if (errors.length) throw new Error('Renderer errors: ' + errors.join('; '));
+  console.log(
+    'PASS: desktop navigation, practice, exam, wrong review, persistence, encrypted key, generation, export/import, quota pause/resume, minimum-size layout.',
+  );
+  console.log('Screenshots: ' + screenshots);
+} catch (error) {
+  if (page! && !page.isClosed())
+    await page.screenshot({ path: path.join(screenshots, 'failure.png'), fullPage: true });
+  throw error;
+} finally {
+  if (application!) await application.close().catch(() => {});
+}
+function assertEqual(actual: unknown, expected: unknown, message: string) {
+  if (actual !== expected) throw new Error(`${message}: expected ${expected}, received ${actual}`);
+}

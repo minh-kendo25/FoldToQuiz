@@ -1,0 +1,27 @@
+import { contextBridge, ipcRenderer, webUtils } from 'electron';
+import type { DesktopAPI, Progress } from '../shared/model.js';
+const api: DesktopAPI = {
+  openAiStudio: () => ipcRenderer.invoke('settings:ai-studio'),
+  state: () => ipcRenderer.invoke('state'),
+  chooseDocument: () => ipcRenderer.invoke('document:choose'),
+  importDropped: (file) => ipcRenderer.invoke('document:drop', webUtils.getPathForFile(file)),
+  addKeys: (input) => ipcRenderer.invoke('keys:add', input),
+  removeKey: (id) => ipcRenderer.invoke('keys:remove', id),
+  checkKey: (id) => ipcRenderer.invoke('keys:check', id),
+  saveSettings: (input) => ipcRenderer.invoke('settings:save', input),
+  generate: (input) => ipcRenderer.invoke('job:start', input),
+  resumeJob: () => ipcRenderer.invoke('job:resume'),
+  pauseJob: () => ipcRenderer.invoke('job:pause'),
+  discardJob: () => ipcRenderer.invoke('job:discard'),
+  saveDeck: (deck) => ipcRenderer.invoke('deck:save', deck),
+  deleteDeck: (id) => ipcRenderer.invoke('deck:delete', id),
+  demo: () => ipcRenderer.invoke('deck:demo'),
+  exportDeck: (id) => ipcRenderer.invoke('deck:export', id),
+  importDeck: () => ipcRenderer.invoke('deck:import'),
+  onProgress: (callback) => {
+    const handler = (_: unknown, p: Progress) => callback(p);
+    ipcRenderer.on('job:progress', handler);
+    return () => ipcRenderer.removeListener('job:progress', handler);
+  },
+};
+contextBridge.exposeInMainWorld('note2quiz', api);

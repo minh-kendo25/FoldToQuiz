@@ -1,0 +1,1759 @@
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import {
+  ArrowLeft,
+  ArrowRight,
+  ArrowUpRight,
+  BookOpen,
+  Check,
+  CheckCircle2,
+  ChevronDown,
+  ChevronRight,
+  Clock3,
+  Download,
+  FileText,
+  FolderOpen,
+  GraduationCap,
+  KeyRound,
+  Layers3,
+  LayoutGrid,
+  LoaderCircle,
+  MoreHorizontal,
+  Pause,
+  Play,
+  Plus,
+  Search,
+  Settings2,
+  ShieldCheck,
+  SlidersHorizontal,
+  Trash2,
+  Upload,
+  X,
+  XCircle,
+  RotateCcw,
+  Pencil,
+  CheckCheck,
+} from 'lucide-react';
+import type {
+  AppState,
+  Deck,
+  DocumentData,
+  GenerationOptions,
+  Question,
+  StudySession,
+} from '../shared/model';
+
+const api = window.note2quiz;
+type View = 'library' | 'create' | 'settings' | 'deck' | 'study';
+const letters = ['A', 'B', 'C', 'D'];
+const date = (value: string) =>
+  new Intl.DateTimeFormat('vi-VN', { day: 'numeric', month: 'short' }).format(new Date(value));
+function Button({
+  children,
+  variant = 'primary',
+  className = '',
+  ...props
+}: React.ButtonHTMLAttributes<HTMLButtonElement> & {
+  variant?: 'primary' | 'secondary' | 'ghost' | 'danger';
+}) {
+  return (
+    <button {...props} className={`button ${variant} ${className}`}>
+      {children}
+    </button>
+  );
+}
+function Brand({ small = false }: { small?: boolean }) {
+  return (
+    <div className={`brand ${small ? 'small' : ''}`}>
+      <span className="brand-icon">
+        <Layers3 size={22} />
+      </span>
+      <span>
+        Note<span className="brand-two">2</span>Quiz
+      </span>
+    </div>
+  );
+}
+function Illustration() {
+  return (
+    <div className="illustration" aria-hidden="true">
+      <div className="illus-dot dot-one" />
+      <div className="illus-dot dot-two" />
+      <div className="paper paper-back">
+        <div />
+        <div />
+        <div />
+      </div>
+      <div className="paper paper-front">
+        <span className="paper-tag">BÀI ÔN TẬP</span>
+        <div className="paper-heading" />
+        <div className="paper-line" />
+        <div className="paper-answer">
+          <span>A</span>
+          <i />
+        </div>
+        <div className="paper-answer correct">
+          <span>
+            <Check size={13} />
+          </span>
+          <i />
+          <CheckCircle2 size={16} />
+        </div>
+        <div className="paper-answer">
+          <span>C</span>
+          <i />
+        </div>
+      </div>
+      <div className="illus-check">
+        <CheckCheck size={25} />
+      </div>
+    </div>
+  );
+}
+function Modal({
+  title,
+  children,
+  onClose,
+}: {
+  title: string;
+  children: ReactNode;
+  onClose: () => void;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const before = document.activeElement as HTMLElement;
+    const root = ref.current;
+    root?.focus();
+    const handler = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') onClose();
+      if (event.key === 'Tab' && root) {
+        const elements = Array.from(
+          root.querySelectorAll<HTMLElement>(
+            'button:not(:disabled),input,select,textarea,[tabindex="0"]',
+          ),
+        );
+        const first = elements[0],
+          last = elements.at(-1);
+        if (
+          event.shiftKey &&
+          (document.activeElement === first || document.activeElement === root)
+        ) {
+          event.preventDefault();
+          last?.focus();
+        } else if (!event.shiftKey && document.activeElement === last) {
+          event.preventDefault();
+          first?.focus();
+        }
+      }
+    };
+    document.addEventListener('keydown', handler);
+    return () => {
+      document.removeEventListener('keydown', handler);
+      before?.focus();
+    };
+  }, [onClose]);
+  return (
+    <div
+      className="modal-backdrop"
+      onMouseDown={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+    >
+      <div
+        className="modal"
+        role="dialog"
+        aria-modal="true"
+        aria-label={title}
+        tabIndex={-1}
+        ref={ref}
+      >
+        <div className="section-heading">
+          <h2>{title}</h2>
+          <button className="icon-button" aria-label="Đóng" onClick={onClose}>
+            <X size={20} />
+          </button>
+        </div>
+        {children}
+      </div>
+    </div>
+  );
+}
+export default function App() {
+  const [state, setState] = useState<AppState | null>(null);
+  const [view, setView] = useState<View>('library');
+  const [selected, setSelected] = useState<string | null>(null);
+  const [document, setDocument] = useState<DocumentData | null>(null);
+  const [busy, setBusy] = useState('');
+  const [toast, setToast] = useState<{ text: string; error: boolean } | null>(null);
+  const [query, setQuery] = useState('');
+  const [filter, setFilter] = useState('all');
+  const [deleteId, setDeleteId] = useState<string | null>(null);
+  const alive = useRef(true);
+  useEffect(() => {
+    alive.current = true;
+    if (!api) {
+      setToast({ text: 'Hãy mở Note2Quiz bằng ứng dụng desktop (npm run dev).', error: true });
+      return;
+    }
+    api
+      .state()
+      .then(setState)
+      .catch((e) => setToast({ text: cleanError(e), error: true }));
+    const off = api.onProgress(() => {
+      api
+        .state()
+        .then((s) => {
+          if (alive.current) setState(s);
+        })
+        .catch(() => {});
+    });
+    return () => {
+      alive.current = false;
+      off();
+    };
+  }, []);
+  useEffect(() => {
+    if (toast && !toast.error) {
+      const timer = setTimeout(() => setToast(null), 5000);
+      return () => clearTimeout(timer);
+    }
+  }, [toast]);
+  async function task<T>(label: string, fn: () => Promise<T>): Promise<T | undefined> {
+    setBusy(label);
+    try {
+      return await fn();
+    } catch (e) {
+      setToast({ text: cleanError(e), error: true });
+      return undefined;
+    } finally {
+      setBusy('');
+    }
+  }
+  function inform(text: string) {
+    setToast({ text, error: false });
+  }
+  async function update(deck: Deck) {
+    const s = await api.saveDeck(deck);
+    setState(s);
+  }
+  function openDeck(id: string) {
+    setSelected(id);
+    setView('deck');
+  }
+  async function start(deck: Deck, mode: StudySession['mode']) {
+    const ids = deck.questions
+      .filter((q) => mode !== 'wrong' || deck.results[q.id]?.correct === false)
+      .map((q) => q.id);
+    for (let i = ids.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [ids[i], ids[j]] = [ids[j], ids[i]];
+    }
+    if (!ids.length) return;
+    const success = await task('Đang mở bài ôn…', async () => {
+      await update({
+        ...deck,
+        session: { mode, questionIds: ids, answers: {}, index: 0, submitted: false },
+      });
+      return true;
+    });
+    if (success) {
+      setSelected(deck.id);
+      setView('study');
+    }
+  }
+  const active = state?.decks.find((d) => d.id === selected);
+  const wrong =
+    state?.decks.reduce(
+      (sum, d) => sum + Object.values(d.results).filter((r) => !r.correct).length,
+      0,
+    ) ?? 0;
+  const total = state?.decks.reduce((sum, d) => sum + d.questions.length, 0) ?? 0;
+  const studied = state?.decks.reduce((sum, d) => sum + Object.keys(d.results).length, 0) ?? 0;
+  const decks =
+    state?.decks.filter(
+      (d) =>
+        (d.title + ' ' + d.fileName).toLocaleLowerCase().includes(query.toLocaleLowerCase()) &&
+        (filter !== 'wrong' || Object.values(d.results).some((r) => !r.correct)) &&
+        (filter !== 'progress' || (!!d.session && !d.session.submitted)),
+    ) ?? [];
+  const running = state?.job?.status === 'running';
+  return (
+    <div className="app-shell" aria-busy={!!busy}>
+      <aside className="sidebar">
+        <Brand />
+        <div className="workspace-label">GÓC HỌC TẬP</div>
+        <nav aria-label="Điều hướng chính">
+          <button
+            className={`nav-item ${['library', 'deck', 'study'].includes(view) ? 'active' : ''}`}
+            onClick={() => setView('library')}
+          >
+            <LayoutGrid size={19} />
+            Bộ đề của tôi<span className="nav-count">{state?.decks.length ?? 0}</span>
+          </button>
+          <button
+            className={`nav-item ${view === 'create' ? 'active' : ''}`}
+            onClick={() => setView('create')}
+          >
+            <Plus size={19} />
+            Tạo bộ đề mới
+          </button>
+        </nav>
+        <div className="sidebar-tip">
+          <span className="tip-icon">
+            <BookOpen size={20} />
+          </span>
+          <strong>Mỗi ngày một chút.</strong>
+          <p>
+            Ôn lại hôm nay,
+            <br />
+            tự tin hơn ngày mai.
+          </p>
+        </div>
+        <div className="sidebar-bottom">
+          <button
+            className={`nav-item ${view === 'settings' ? 'active' : ''}`}
+            onClick={() => setView('settings')}
+          >
+            <Settings2 size={19} />
+            Cài đặt AI
+            <span className={`status-dot ${state?.keys.length ? 'connected' : ''}`} />
+          </button>
+          <div className="local-note">
+            <ShieldCheck size={15} />
+            <span>Bộ đề được lưu trên máy</span>
+          </div>
+          <span className="version">Note2Quiz · v0.1.0</span>
+        </div>
+      </aside>
+      <div className="main-shell">
+        <header className="topbar">
+          <span className="breadcrumb">
+            Góc học tập <ChevronRight size={14} />
+            <strong>
+              {view === 'library'
+                ? 'Bộ đề của tôi'
+                : view === 'create'
+                  ? 'Tạo bộ đề'
+                  : view === 'settings'
+                    ? 'Cài đặt AI'
+                    : view === 'study'
+                      ? 'Luyện tập'
+                      : 'Chi tiết bộ đề'}
+            </strong>
+          </span>
+          <span className="topbar-note">
+            <span className="status-dot connected" /> Không gian học tập của bạn
+          </span>
+        </header>
+        <main>
+          {view === 'library' && (
+            <>
+              <div className="page-heading">
+                <div>
+                  <div className="eyebrow">HỌC THEO CÁCH CỦA BẠN</div>
+                  <h1>Hôm nay, mình ôn gì?</h1>
+                  <p>Biến tài liệu thành câu hỏi. Hiểu bài hơn qua mỗi lần luyện tập.</p>
+                </div>
+                <Button onClick={() => setView('create')}>
+                  <Plus size={18} />
+                  Tạo bộ đề
+                </Button>
+              </div>
+              <section className="hero">
+                <div className="hero-content">
+                  <span className="pill">
+                    <FileText size={14} />
+                    Từ tài liệu đến bài ôn tập
+                  </span>
+                  <h2>
+                    Tài liệu của bạn.
+                    <br />
+                    Cách ôn tập mới.
+                  </h2>
+                  <p>
+                    Thêm PDF, Word hoặc PowerPoint để tạo
+                    <br className="wide-only" /> bộ câu hỏi và bắt đầu luyện tập.
+                  </p>
+                  <Button onClick={() => setView('create')}>
+                    Tạo từ tài liệu <ArrowRight size={17} />
+                  </Button>
+                  <span className="hero-formats">PDF · DOCX · PPTX · TXT</span>
+                </div>
+                <Illustration />
+              </section>
+              <div className="stats">
+                <Stat
+                  icon={<Layers3 size={21} />}
+                  value={state?.decks.length ?? 0}
+                  label="Bộ đề của bạn"
+                />
+                <Stat icon={<FileText size={21} />} value={total} label="Câu hỏi đã lưu" />
+                <Stat icon={<CheckCircle2 size={21} />} value={studied} label="Câu đã luyện tập" />
+                <Stat icon={<RotateCcw size={21} />} value={wrong} label="Câu cần ôn lại" />
+              </div>
+              {state?.job && state.job.status !== 'done' && (
+                <div className="notice job-inline">
+                  <LoaderCircle size={20} className={running ? 'spin' : ''} />
+                  <div>
+                    <strong>
+                      {running ? 'Đang tạo' : 'Đã tạm dừng'}: {state.job.options.title}
+                    </strong>
+                    <p>
+                      {state.job.next}/{state.job.chunks.length} phần đã hoàn thành
+                    </p>
+                  </div>
+                  <Button variant="secondary" onClick={() => setView('create')}>
+                    Xem tiến độ <ArrowRight size={15} />
+                  </Button>
+                </div>
+              )}
+              <section className="library-section">
+                <div className="section-heading">
+                  <h2>
+                    Bộ đề của tôi <span className="count-label">{state?.decks.length ?? 0}</span>
+                  </h2>
+                  <Button
+                    variant="ghost"
+                    disabled={!!busy}
+                    onClick={() =>
+                      task('Đang nhập bộ đề…', async () => {
+                        const s = await api.importDeck();
+                        if (s) {
+                          setState(s);
+                          inform('Đã nhập bộ đề.');
+                        }
+                      })
+                    }
+                  >
+                    <Download size={16} />
+                    Nhập bộ đề
+                  </Button>
+                </div>
+                <div className="library-tools">
+                  <div className="tabs" role="group" aria-label="Lọc bộ đề">
+                    {[
+                      ['all', 'Tất cả'],
+                      ['progress', 'Đang học'],
+                      ['wrong', 'Cần ôn lại'],
+                    ].map(([id, label]) => (
+                      <button
+                        key={id}
+                        className={filter === id ? 'selected' : ''}
+                        onClick={() => setFilter(id)}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                  <label className="search">
+                    <Search size={17} />
+                    <input
+                      aria-label="Tìm bộ đề"
+                      placeholder="Tìm bộ đề…"
+                      value={query}
+                      onChange={(e) => setQuery(e.target.value)}
+                    />
+                  </label>
+                </div>
+                {!state ? (
+                  <div className="empty">
+                    <LoaderCircle className="spin" />
+                    <p>Đang mở thư viện…</p>
+                  </div>
+                ) : !decks.length ? (
+                  <div className="empty">
+                    <span className="empty-icon">
+                      <FolderOpen size={31} />
+                    </span>
+                    <h3>
+                      {query || filter !== 'all'
+                        ? 'Chưa có bộ đề phù hợp'
+                        : 'Bộ đề đầu tiên đang chờ bạn'}
+                    </h3>
+                    <p>
+                      {query || filter !== 'all'
+                        ? 'Thử từ khóa hoặc bộ lọc khác nhé.'
+                        : 'Thêm tài liệu để bắt đầu, hoặc thử một bài ôn mẫu.'}
+                    </p>
+                    {!query && filter === 'all' && (
+                      <div className="button-row">
+                        <Button
+                          variant="secondary"
+                          onClick={() =>
+                            task('Đang mở đề mẫu…', async () => {
+                              const s = await api.demo();
+                              setState(s);
+                              const d = s.decks.find((d) => d.isDemo);
+                              if (d) openDeck(d.id);
+                            })
+                          }
+                        >
+                          <Play size={16} />
+                          Thử bộ đề mẫu
+                        </Button>
+                        <Button onClick={() => setView('create')}>
+                          <Plus size={16} />
+                          Tạo bộ đề
+                        </Button>
+                      </div>
+                    )}
+                  </div>
+                ) : (
+                  <div className="deck-grid">
+                    {decks.map((deck) => {
+                      const complete = Object.keys(deck.results).length;
+                      const mistakes = Object.values(deck.results).filter((r) => !r.correct).length;
+                      return (
+                        <article className="deck-card" key={deck.id}>
+                          <div className="card-top">
+                            <span className="file-icon">
+                              <FileText size={22} />
+                            </span>
+                            <span className="file-badge">
+                              {deck.isDemo
+                                ? 'ĐỀ MẪU'
+                                : deck.fileName.split('.').at(-1)?.toUpperCase()}
+                            </span>
+                            <button
+                              className="icon-button"
+                              aria-label={`Xóa ${deck.title}`}
+                              onClick={() => setDeleteId(deck.id)}
+                            >
+                              <Trash2 size={16} />
+                            </button>
+                          </div>
+                          <button className="card-title" onClick={() => openDeck(deck.id)}>
+                            {deck.title}
+                          </button>
+                          <p className="card-source" title={deck.fileName}>
+                            {deck.fileName}
+                          </p>
+                          <div className="card-meta">
+                            <span>
+                              <Layers3 size={14} />
+                              {deck.questions.length} câu hỏi
+                            </span>
+                            <span>
+                              <Clock3 size={14} />
+                              {date(deck.createdAt)}
+                            </span>
+                          </div>
+                          <div className="progress-track">
+                            <div
+                              style={{ width: `${(complete / deck.questions.length) * 100}%` }}
+                            />
+                          </div>
+                          <div className="card-progress">
+                            <span>
+                              {complete}/{deck.questions.length} câu đã ôn
+                            </span>
+                            {mistakes > 0 && <span className="text-amber">{mistakes} câu sai</span>}
+                          </div>
+                          <Button
+                            variant="secondary"
+                            className="full-width"
+                            onClick={() => openDeck(deck.id)}
+                          >
+                            {deck.session && !deck.session.submitted ? 'Tiếp tục học' : 'Mở bộ đề'}
+                            <ArrowRight size={16} />
+                          </Button>
+                        </article>
+                      );
+                    })}
+                  </div>
+                )}
+              </section>
+              <div className="page-footer">
+                <ShieldCheck size={15} />
+                Luyện tập offline với bộ đề đã lưu. Tạo đề bằng Gemini cần kết nối mạng.
+              </div>
+            </>
+          )}
+          {view === 'create' && state && (
+            <CreateView
+              state={state}
+              document={document}
+              setDocument={setDocument}
+              setState={setState}
+              busy={busy}
+              task={task}
+              openDeck={openDeck}
+              settings={() => setView('settings')}
+            />
+          )}
+          {view === 'settings' && state && (
+            <SettingsView
+              state={state}
+              setState={setState}
+              busy={busy}
+              task={task}
+              inform={inform}
+            />
+          )}
+          {view === 'deck' && active && (
+            <DeckView
+              deck={active}
+              busy={busy}
+              task={task}
+              update={update}
+              start={start}
+              continueStudy={() => setView('study')}
+              back={() => setView('library')}
+              inform={inform}
+            />
+          )}
+          {view === 'study' && active?.session && (
+            <StudyView
+              deck={active}
+              busy={busy}
+              task={task}
+              update={update}
+              back={() => setView('deck')}
+              start={start}
+            />
+          )}
+        </main>
+      </div>
+      {busy && (
+        <div className="busy-indicator" role="status">
+          <LoaderCircle size={16} className="spin" />
+          {busy}
+        </div>
+      )}
+      {toast && (
+        <div
+          className={`toast ${toast.error ? 'error' : ''}`}
+          role={toast.error ? 'alert' : 'status'}
+        >
+          {toast.error ? <XCircle size={19} /> : <CheckCircle2 size={19} />}
+          <span>{toast.text}</span>
+          <button
+            className="icon-button"
+            aria-label="Đóng thông báo"
+            onClick={() => setToast(null)}
+          >
+            <X size={17} />
+          </button>
+        </div>
+      )}
+      {deleteId && (
+        <Modal title="Xóa bộ đề?" onClose={() => setDeleteId(null)}>
+          <p>Bộ đề và tiến độ luyện tập của bộ đề này sẽ bị xóa khỏi máy.</p>
+          <div className="modal-actions">
+            <Button variant="secondary" onClick={() => setDeleteId(null)}>
+              Giữ lại
+            </Button>
+            <Button
+              variant="danger"
+              disabled={!!busy}
+              onClick={() =>
+                task('Đang xóa…', async () => {
+                  setState(await api.deleteDeck(deleteId));
+                  setDeleteId(null);
+                })
+              }
+            >
+              Xóa bộ đề
+            </Button>
+          </div>
+        </Modal>
+      )}
+    </div>
+  );
+}
+function cleanError(e: unknown) {
+  return (e instanceof Error ? e.message : String(e)).replace(
+    /^Error invoking remote method '[^']+': (Error: )?/,
+    '',
+  );
+}
+function Stat({ icon, value, label }: { icon: ReactNode; value: number; label: string }) {
+  return (
+    <div className="stat">
+      <span className="stat-icon">{icon}</span>
+      <div>
+        <strong>{value}</strong>
+        <span>{label}</span>
+      </div>
+    </div>
+  );
+}
+type Task = <T>(label: string, fn: () => Promise<T>) => Promise<T | undefined>;
+type Common = { state: AppState; setState: (s: AppState) => void; busy: string; task: Task };
+
+function CreateView({
+  state,
+  setState,
+  document,
+  setDocument,
+  busy,
+  task,
+  openDeck,
+  settings,
+}: Common & {
+  document: DocumentData | null;
+  setDocument: (d: DocumentData | null) => void;
+  openDeck: (id: string) => void;
+  settings: () => void;
+}) {
+  const [title, setTitle] = useState('');
+  const [count, setCount] = useState(20);
+  const [difficulty, setDifficulty] = useState<GenerationOptions['difficulty']>('mixed');
+  const [mode, setMode] = useState<GenerationOptions['mode']>('generate');
+  const [drag, setDrag] = useState(false);
+  const job = state.job;
+  function loaded(d: DocumentData | null) {
+    if (d) {
+      setDocument(d);
+      setTitle(d.fileName.replace(/\.[^.]+$/, ''));
+    }
+  }
+  const pending = job && job.status !== 'done';
+  return (
+    <div className="narrow-page">
+      <div className="eyebrow">TÀI LIỆU → CÂU HỎI → LUYỆN TẬP</div>
+      <h1>Tạo bộ đề mới</h1>
+      <p className="page-description">Thêm tài liệu của bạn, phần còn lại để Note2Quiz hỗ trợ.</p>
+      {job?.status === 'done' && (
+        <div className="notice success">
+          <CheckCircle2 />
+          <div>
+            <strong>{job.message}</strong>
+            <p>Đáp án do AI đề xuất có thể cần chỉnh sửa.</p>
+          </div>
+          <Button onClick={() => openDeck(job.deckId!)}>
+            Xem bộ đề <ArrowRight size={16} />
+          </Button>
+        </div>
+      )}
+      {pending ? (
+        <section className="panel job-panel">
+          <div className="section-heading">
+            <h2>{job.status === 'running' ? 'Đang tạo câu hỏi' : 'Phiên tạo đề đã tạm dừng'}</h2>
+            <span className="pill">
+              {job.next}/{job.chunks.length} phần
+            </span>
+          </div>
+          <h3>{job.options.title}</h3>
+          <p>{job.document.fileName}</p>
+          <div className="progress-track large">
+            <div style={{ width: `${(job.next / job.chunks.length) * 100}%` }} />
+          </div>
+          <p className="job-message" role="status">
+            {job.status === 'running' && <LoaderCircle className="spin" size={17} />} {job.message}
+          </p>
+          <p className="muted">
+            Đã lưu {job.questions.length} câu hỏi. Khi tiếp tục, các phần hoàn thành sẽ được giữ
+            lại.
+          </p>
+          <div className="button-row">
+            {job.status === 'running' ? (
+              <Button
+                variant="secondary"
+                disabled={!!busy}
+                onClick={() =>
+                  task('Đang tạm dừng…', async () => {
+                    await api.pauseJob();
+                    setState(await api.state());
+                  })
+                }
+              >
+                <Pause size={16} />
+                Tạm dừng
+              </Button>
+            ) : (
+              <>
+                <Button
+                  disabled={!!busy}
+                  onClick={() =>
+                    task('Đang tiếp tục…', async () => {
+                      await api.resumeJob();
+                      setState(await api.state());
+                    })
+                  }
+                >
+                  <Play size={16} />
+                  Tiếp tục
+                </Button>
+                <Button variant="secondary" onClick={settings}>
+                  Cài đặt AI
+                </Button>
+                <Button
+                  variant="ghost"
+                  disabled={!!busy}
+                  onClick={() =>
+                    task('Đang bỏ phiên…', async () => setState(await api.discardJob()))
+                  }
+                >
+                  Bỏ phiên tạo đề
+                </Button>
+              </>
+            )}
+          </div>
+        </section>
+      ) : (
+        <>
+          <section className="panel">
+            <div className="step-heading">
+              <span>1</span>
+              <h2>Thêm tài liệu</h2>
+            </div>
+            <div
+              className={`drop-zone ${drag ? 'dragging' : ''} ${document ? 'has-file' : ''}`}
+              onDragOver={(e) => {
+                e.preventDefault();
+                setDrag(true);
+              }}
+              onDragLeave={() => setDrag(false)}
+              onDrop={(e) => {
+                e.preventDefault();
+                setDrag(false);
+                const file = e.dataTransfer.files[0];
+                if (file && !busy)
+                  void task('Đang đọc tài liệu…', async () =>
+                    loaded(await api.importDropped(file)),
+                  );
+              }}
+            >
+              {document ? (
+                <>
+                  <span className="upload-icon">
+                    <FileText size={28} />
+                  </span>
+                  <h3>{document.fileName}</h3>
+                  <p>
+                    {document.units.length} phần văn bản ·{' '}
+                    {document.characters.toLocaleString('vi-VN')} ký tự
+                  </p>
+                  <Button
+                    variant="secondary"
+                    disabled={!!busy}
+                    onClick={() =>
+                      task('Đang đọc tài liệu…', async () => loaded(await api.chooseDocument()))
+                    }
+                  >
+                    Chọn tài liệu khác
+                  </Button>
+                </>
+              ) : (
+                <>
+                  <span className="upload-icon">
+                    <Upload size={28} />
+                  </span>
+                  <h3>Kéo thả tài liệu vào đây</h3>
+                  <p>PDF, Word, PowerPoint hoặc TXT · Tối đa 40 MB</p>
+                  <Button
+                    variant="secondary"
+                    disabled={!!busy}
+                    onClick={() =>
+                      task('Đang đọc tài liệu…', async () => loaded(await api.chooseDocument()))
+                    }
+                  >
+                    <FolderOpen size={17} />
+                    Chọn tài liệu
+                  </Button>
+                  <span className="small-note">
+                    PDF cần có văn bản; chưa hỗ trợ ảnh scan và OCR.
+                  </span>
+                </>
+              )}
+            </div>
+            {document && (
+              <details className="source-preview">
+                <summary>
+                  Xem văn bản đã đọc <ChevronDown size={15} />
+                </summary>
+                <div className="source-scroll">
+                  {document.units.slice(0, 5).map((u, i) => (
+                    <div key={i}>
+                      <strong>{u.label}</strong>
+                      <p>{u.text.slice(0, 2500)}</p>
+                    </div>
+                  ))}
+                  {document.units.length > 5 && <p>Đang xem 5 phần đầu của tài liệu.</p>}
+                </div>
+              </details>
+            )}
+            {!!document?.warnings.length && (
+              <div className="notice warning">
+                <FileText size={18} />
+                <div>
+                  {document.warnings.map((w, i) => (
+                    <p key={i}>{w}</p>
+                  ))}
+                </div>
+              </div>
+            )}
+          </section>
+          <section className="panel">
+            <div className="step-heading">
+              <span>2</span>
+              <h2>Thiết lập bộ đề</h2>
+            </div>
+            <label className="field">
+              Tên bộ đề
+              <input
+                maxLength={160}
+                placeholder="Ví dụ: Sinh học — Chương 1"
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+              />
+            </label>
+            <div className="form-grid">
+              <label className="field">
+                Số câu hỏi
+                <input
+                  type="number"
+                  min={4}
+                  max={100}
+                  value={count}
+                  onChange={(e) => setCount(Number(e.target.value))}
+                />
+                <span className="field-help">Từ 4 đến 100 câu, tùy nội dung tài liệu.</span>
+              </label>
+              <label className="field">
+                Độ khó
+                <select
+                  value={difficulty}
+                  onChange={(e) => setDifficulty(e.target.value as typeof difficulty)}
+                >
+                  <option value="mixed">Kết hợp các mức độ</option>
+                  <option value="easy">Cơ bản</option>
+                  <option value="medium">Vừa sức</option>
+                  <option value="hard">Nâng cao</option>
+                </select>
+              </label>
+            </div>
+            <label className="field">
+              Cách tạo câu hỏi
+              <select value={mode} onChange={(e) => setMode(e.target.value as typeof mode)}>
+                <option value="generate">Tạo câu hỏi từ nội dung tài liệu</option>
+                <option value="extract">Chuyển câu trắc nghiệm có sẵn thành bộ đề</option>
+              </select>
+            </label>
+          </section>
+          <div className="privacy-line">
+            <ShieldCheck size={18} />
+            <p>
+              Nội dung văn bản sẽ được gửi trực tiếp đến Google bằng API key của bạn. Bộ đề được lưu
+              trên máy.
+            </p>
+          </div>
+          {!state.keys.length ? (
+            <div className="notice">
+              <KeyRound size={20} />
+              <div>
+                <strong>Thêm API key để bắt đầu</strong>
+                <p>Bạn dùng key của mình từ Google AI Studio.</p>
+              </div>
+              <Button variant="secondary" onClick={settings}>
+                Cài đặt AI <ArrowRight size={16} />
+              </Button>
+            </div>
+          ) : (
+            <div className="create-footer">
+              <span>
+                <span className="status-dot connected" />
+                {state.keys.length} key đã lưu · {state.settings.model}
+              </span>
+              <Button
+                disabled={
+                  !!busy ||
+                  !document ||
+                  !title.trim() ||
+                  !Number.isInteger(count) ||
+                  count < 4 ||
+                  count > 100
+                }
+                onClick={() =>
+                  task('Đang bắt đầu…', async () => {
+                    await api.generate({
+                      documentId: document!.id,
+                      options: { title, count, difficulty, mode },
+                    });
+                    setState(await api.state());
+                  })
+                }
+              >
+                Tạo câu hỏi <ArrowRight size={17} />
+              </Button>
+            </div>
+          )}
+        </>
+      )}
+    </div>
+  );
+}
+function SettingsView({
+  state,
+  setState,
+  busy,
+  task,
+  inform,
+}: Common & { inform: (s: string) => void }) {
+  const [text, setText] = useState('');
+  const [project, setProject] = useState('');
+  const [model, setModel] = useState(state.settings.model);
+  const [models, setModels] = useState<string[]>([]);
+  return (
+    <div className="narrow-page">
+      <div className="eyebrow">AI CỦA BẠN, KEY CỦA BẠN</div>
+      <h1>Cài đặt AI</h1>
+      <p className="page-description">Kết nối Gemini bằng API key từ Google AI Studio.</p>
+      <section className="panel">
+        <div className="section-heading">
+          <h2>
+            <KeyRound size={20} />
+            API key của bạn
+          </h2>
+          <span className="count-label">{state.keys.length}/50</span>
+        </div>
+        <p className="muted">
+          Lấy key tại <span className="selectable">aistudio.google.com/apikey</span>. Dán mỗi key
+          trên một dòng.
+        </p>
+        <Button
+          variant="ghost"
+          onClick={() => task('Đang mở Google AI Studio…', () => api.openAiStudio())}
+        >
+          Mở Google AI Studio <ArrowUpRight size={15} />
+        </Button>
+        <label className="field">
+          API key
+          <textarea
+            className="key-input"
+            aria-label="API key"
+            autoComplete="off"
+            spellCheck={false}
+            placeholder="AIza…"
+            rows={4}
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+          />
+        </label>
+        <label className="field">
+          Nhóm project <span className="optional">(không bắt buộc)</span>
+          <input
+            placeholder="Ví dụ: project-hoc-tap"
+            maxLength={100}
+            value={project}
+            onChange={(e) => setProject(e.target.value)}
+          />
+          <span className="field-help">
+            Đặt cùng tên nhóm cho các key thuộc cùng một Google Cloud project.
+          </span>
+        </label>
+        <Button
+          disabled={!!busy || !text.trim() || state.job?.status === 'running'}
+          onClick={() =>
+            task('Đang lưu key…', async () => {
+              setState(await api.addKeys({ text, project }));
+              setText('');
+              inform('Đã lưu API key được mã hóa trên máy.');
+            })
+          }
+        >
+          <Plus size={17} />
+          Thêm key
+        </Button>
+        <div className="key-list">
+          {state.keys.map((key) => (
+            <div className="key-row" key={key.id}>
+              <span className="key-symbol">
+                <KeyRound size={18} />
+              </span>
+              <div className="key-detail">
+                <strong>{key.label}</strong>
+                <span>
+                  {key.project || 'Chưa gắn nhóm project'} ·{' '}
+                  {key.status === 'invalid'
+                    ? 'Cần kiểm tra'
+                    : key.until && key.until > Date.now()
+                      ? 'Đang chờ quota'
+                      : 'Đã lưu'}
+                </span>
+                {key.message && (
+                  <small>
+                    {key.message}
+                    {key.until && key.until > Date.now()
+                      ? ` Thử sau ${new Date(key.until).toLocaleString('vi-VN')}.`
+                      : ''}
+                  </small>
+                )}
+              </div>
+              <Button
+                variant="ghost"
+                disabled={!!busy || state.job?.status === 'running'}
+                onClick={() =>
+                  task('Đang kiểm tra kết nối…', async () => {
+                    const result = await api.checkKey(key.id);
+                    setModels(result.models);
+                    setState(await api.state());
+                    inform(result.message);
+                  })
+                }
+              >
+                Kiểm tra
+              </Button>
+              <button
+                className="icon-button"
+                aria-label={`Xóa ${key.label}`}
+                disabled={!!busy || state.job?.status === 'running'}
+                onClick={() =>
+                  task('Đang xóa key…', async () => setState(await api.removeKey(key.id)))
+                }
+              >
+                <Trash2 size={17} />
+              </button>
+            </div>
+          ))}
+        </div>
+        <div className="notice warning">
+          <Clock3 size={19} />
+          <div>
+            <strong>Hạn mức được tính theo project</strong>
+            <p>
+              Nhiều key cùng project dùng chung quota. Khi chạm giới hạn, ứng dụng tạm nghỉ nhóm đó
+              và kiểm tra cấu hình khác; nếu không còn cấu hình khả dụng, tiến độ được giữ lại.
+            </p>
+          </div>
+        </div>
+      </section>
+      <section className="panel">
+        <h2>Model tạo câu hỏi</h2>
+        <label className="field">
+          Tên model
+          <input
+            list="gemini-models"
+            value={model}
+            onChange={(e) => setModel(e.target.value)}
+            placeholder="gemini-flash-latest"
+          />
+          <datalist id="gemini-models">
+            {models.map((m) => (
+              <option key={m} value={m} />
+            ))}
+          </datalist>
+          <span className="field-help">
+            Bấm “Kiểm tra” ở một key để lấy danh sách model. Quyền sử dụng và free tier tùy project.
+          </span>
+        </label>
+        <Button
+          variant="secondary"
+          disabled={!!busy || !model.trim() || state.job?.status === 'running'}
+          onClick={() =>
+            task('Đang lưu model…', async () => {
+              setState(await api.saveSettings({ model }));
+              inform('Đã lưu model.');
+            })
+          }
+        >
+          Lưu model
+        </Button>
+      </section>
+      <div className="privacy-line">
+        <ShieldCheck size={20} />
+        <p>
+          Key được mã hóa bằng cơ chế bảo vệ của hệ điều hành. Key không được đưa vào bộ đề xuất ra
+          hoặc trả về giao diện sau khi lưu.
+        </p>
+      </div>
+    </div>
+  );
+}
+type DeckProps = {
+  deck: Deck;
+  busy: string;
+  task: Task;
+  update: (d: Deck) => Promise<void>;
+  start: (d: Deck, m: StudySession['mode']) => Promise<void>;
+  back: () => void;
+};
+function DeckView({
+  deck,
+  busy,
+  task,
+  update,
+  start,
+  back,
+  continueStudy,
+  inform,
+}: DeckProps & { continueStudy: () => void; inform: (s: string) => void }) {
+  const [editing, setEditing] = useState<Question | null>(null);
+  const [title, setTitle] = useState(deck.title);
+  const [editTitle, setEditTitle] = useState(false);
+  const [replaceMode, setReplaceMode] = useState<StudySession['mode'] | null>(null);
+  const wrong = Object.values(deck.results).filter((r) => !r.correct).length;
+  function begin(mode: StudySession['mode']) {
+    if (deck.session && !deck.session.submitted) setReplaceMode(mode);
+    else void start(deck, mode);
+  }
+  return (
+    <>
+      <button className="back-link" onClick={back}>
+        <ArrowLeft size={16} />
+        Bộ đề của tôi
+      </button>
+      <div className="page-heading">
+        <div>
+          <div className="eyebrow">{deck.isDemo ? 'BỘ ĐỀ MẪU' : 'BỘ ĐỀ CỦA BẠN'}</div>
+          <div className="title-row">
+            <h1>{deck.title}</h1>
+            <button
+              className="icon-button"
+              aria-label="Đổi tên bộ đề"
+              onClick={() => setEditTitle(true)}
+            >
+              <Pencil size={17} />
+            </button>
+          </div>
+          <p>
+            {deck.questions.length} câu hỏi · {deck.fileName}
+          </p>
+        </div>
+        <Button
+          variant="secondary"
+          disabled={!!busy}
+          onClick={() =>
+            task('Đang xuất bộ đề…', async () => {
+              if (await api.exportDeck(deck.id))
+                inform('Đã xuất bộ đề. Không bao gồm key hoặc tiến độ cá nhân.');
+            })
+          }
+        >
+          <Download size={17} />
+          Xuất bộ đề
+        </Button>
+      </div>
+      {deck.session && !deck.session.submitted && (
+        <div className="notice">
+          <BookOpen size={21} />
+          <div>
+            <strong>Bạn có một bài đang làm</strong>
+            <p>
+              Đã trả lời {Object.keys(deck.session.answers).length}/
+              {deck.session.questionIds.length} câu. Tiến độ đã được lưu.
+            </p>
+          </div>
+          <Button onClick={continueStudy}>
+            Học tiếp <ArrowRight size={16} />
+          </Button>
+        </div>
+      )}
+      <div className="study-modes">
+        <button onClick={() => begin('practice')} disabled={!!busy}>
+          <span className="mode-icon">
+            <BookOpen size={25} />
+          </span>
+          <h3>Luyện tập</h3>
+          <p>Biết đúng, sai ngay sau mỗi câu.</p>
+          <span>
+            Bắt đầu học <ArrowRight size={16} />
+          </span>
+        </button>
+        <button onClick={() => begin('exam')} disabled={!!busy}>
+          <span className="mode-icon blue">
+            <GraduationCap size={25} />
+          </span>
+          <h3>Thi thử</h3>
+          <p>Làm hết bài rồi xem kết quả.</p>
+          <span>
+            Bắt đầu làm bài <ArrowRight size={16} />
+          </span>
+        </button>
+        <button onClick={() => begin('wrong')} disabled={!!busy || !wrong}>
+          <span className="mode-icon amber">
+            <RotateCcw size={25} />
+          </span>
+          <h3>
+            Ôn câu sai <span className="count-label">{wrong}</span>
+          </h3>
+          <p>Tập trung vào phần cần ôn lại.</p>
+          <span>
+            {wrong ? 'Ôn lại ngay' : 'Chưa có câu trả lời sai'}{' '}
+            {wrong > 0 && <ArrowRight size={16} />}
+          </span>
+        </button>
+      </div>
+      {!deck.isDemo && (
+        <div className="notice warning">
+          <ShieldCheck size={19} />
+          <div>
+            <strong>Kiểm tra trước khi học</strong>
+            <p>
+              Đáp án do AI đề xuất có thể sai. Đối chiếu trích đoạn nguồn và chỉnh sửa khi cần.
+              {deck.questions.some((q) => q.needsReview) &&
+                ` Có ${deck.questions.filter((q) => q.needsReview).length} câu cần kiểm tra nguồn.`}
+            </p>
+          </div>
+        </div>
+      )}
+      <section className="panel">
+        <div className="section-heading">
+          <h2>Câu hỏi trong bộ đề</h2>
+          <span className="muted">{deck.questions.length} câu</span>
+        </div>
+        <div className="question-list">
+          {deck.questions.map((q, i) => (
+            <details key={q.id} className="question-preview">
+              <summary>
+                <span className="question-number">{i + 1}</span>
+                <span>
+                  {q.text}
+                  {q.needsReview && <small className="review-tag">Cần kiểm tra nguồn</small>}
+                </span>
+                <ChevronDown size={17} />
+              </summary>
+              <div className="question-preview-body">
+                <div className="preview-options">
+                  {q.options.map((o, j) => (
+                    <div className={j === q.answerIndex ? 'correct' : ''} key={j}>
+                      <strong>{letters[j]}</strong>
+                      {o}
+                      {j === q.answerIndex && <Check size={17} />}
+                    </div>
+                  ))}
+                </div>
+                <p>
+                  <strong>Giải thích: </strong>
+                  {q.explanation}
+                </p>
+                <Source question={q} />
+                <Button variant="ghost" onClick={() => setEditing(structuredClone(q))}>
+                  <Pencil size={15} />
+                  Sửa câu hỏi
+                </Button>
+              </div>
+            </details>
+          ))}
+        </div>
+      </section>
+      {editing && (
+        <Modal title="Sửa câu hỏi" onClose={() => setEditing(null)}>
+          <label className="field">
+            Câu hỏi
+            <textarea
+              rows={3}
+              value={editing.text}
+              onChange={(e) => setEditing({ ...editing, text: e.target.value })}
+            />
+          </label>
+          {editing.options.map((o, i) => (
+            <label key={i} className="field">
+              Đáp án {letters[i]}
+              <input
+                value={o}
+                onChange={(e) =>
+                  setEditing({
+                    ...editing,
+                    options: editing.options.map((v, j) => (j === i ? e.target.value : v)),
+                  })
+                }
+              />
+            </label>
+          ))}
+          <label className="field">
+            Đáp án đúng
+            <select
+              value={editing.answerIndex}
+              onChange={(e) => setEditing({ ...editing, answerIndex: Number(e.target.value) })}
+            >
+              {letters.map((l, i) => (
+                <option key={i} value={i}>
+                  {l}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="field">
+            Giải thích
+            <textarea
+              rows={3}
+              value={editing.explanation}
+              onChange={(e) => setEditing({ ...editing, explanation: e.target.value })}
+            />
+          </label>
+          <label className="checkbox-label">
+            <input
+              type="checkbox"
+              checked={!editing.needsReview}
+              onChange={(e) => setEditing({ ...editing, needsReview: !e.target.checked })}
+            />
+            Tôi đã kiểm tra câu hỏi và đáp án
+          </label>
+          <p className="field-help">
+            Lưu chỉnh sửa sẽ xóa kết quả cũ của câu này và đặt lại bài đang làm.
+          </p>
+          <div className="modal-actions">
+            <Button variant="secondary" onClick={() => setEditing(null)}>
+              Hủy
+            </Button>
+            <Button
+              disabled={
+                !!busy ||
+                !editing.text.trim() ||
+                editing.options.some((o) => !o.trim()) ||
+                new Set(editing.options.map((o) => o.trim().toLowerCase())).size !== 4
+              }
+              onClick={() =>
+                task('Đang lưu câu hỏi…', async () => {
+                  const results = { ...deck.results };
+                  delete results[editing.id];
+                  await update({
+                    ...deck,
+                    questions: deck.questions.map((q) => (q.id === editing.id ? editing : q)),
+                    results,
+                    session: null,
+                  });
+                  setEditing(null);
+                })
+              }
+            >
+              Lưu câu hỏi
+            </Button>
+          </div>
+        </Modal>
+      )}
+      {editTitle && (
+        <Modal title="Đổi tên bộ đề" onClose={() => setEditTitle(false)}>
+          <label className="field">
+            Tên bộ đề
+            <input maxLength={160} value={title} onChange={(e) => setTitle(e.target.value)} />
+          </label>
+          <div className="modal-actions">
+            <Button
+              disabled={!!busy || !title.trim()}
+              onClick={() =>
+                task('Đang lưu tên…', async () => {
+                  await update({ ...deck, title: title.trim() });
+                  setEditTitle(false);
+                })
+              }
+            >
+              Lưu tên
+            </Button>
+          </div>
+        </Modal>
+      )}
+      {replaceMode && (
+        <Modal title="Bắt đầu bài mới?" onClose={() => setReplaceMode(null)}>
+          <p>Bài đang làm sẽ được thay bằng bài mới. Lịch sử câu đúng, sai vẫn được giữ lại.</p>
+          <div className="modal-actions">
+            <Button
+              variant="secondary"
+              onClick={() => {
+                setReplaceMode(null);
+                continueStudy();
+              }}
+            >
+              Tiếp tục bài cũ
+            </Button>
+            <Button
+              onClick={() => {
+                const mode = replaceMode;
+                setReplaceMode(null);
+                void start(deck, mode);
+              }}
+            >
+              Bắt đầu bài mới
+            </Button>
+          </div>
+        </Modal>
+      )}
+    </>
+  );
+}
+function Source({ question: q }: { question: Question }) {
+  return (
+    <details className="source-box">
+      <summary>
+        <FileText size={15} />
+        {q.sourceLabel || 'Nguồn tài liệu'}
+        <ChevronDown size={14} />
+      </summary>
+      <blockquote>
+        {q.sourceQuote || 'Chưa xác minh được trích đoạn nguồn. Hãy đối chiếu tài liệu gốc.'}
+      </blockquote>
+    </details>
+  );
+}
+function StudyView({ deck, busy, task, update, back, start }: DeckProps) {
+  const [confirm, setConfirm] = useState(false);
+  const session = deck.session!;
+  const questions = session.questionIds
+    .map((id) => deck.questions.find((q) => q.id === id))
+    .filter((q): q is Question => !!q);
+  const q = questions[session.index];
+  const chosen = q ? session.answers[q.id] : undefined;
+  const reveal = session.mode !== 'exam' && chosen !== undefined;
+  const answered = Object.keys(session.answers).length;
+  const score = questions.filter((q) => session.answers[q.id] === q.answerIndex).length;
+  async function answer(index: number) {
+    if (busy || reveal) return;
+    await task('Đang lưu câu trả lời…', async () => {
+      const next = { ...session, answers: { ...session.answers, [q.id]: index } };
+      const results = { ...deck.results };
+      if (session.mode !== 'exam')
+        results[q.id] = {
+          correct: index === q.answerIndex,
+          attempts: (results[q.id]?.attempts ?? 0) + 1,
+          lastAnswer: index,
+        };
+      await update({ ...deck, session: next, results });
+    });
+  }
+  async function navigate(index: number) {
+    await task('Đang lưu tiến độ…', () => update({ ...deck, session: { ...session, index } }));
+  }
+  async function finish() {
+    await task('Đang lưu kết quả…', async () => {
+      const results = { ...deck.results };
+      if (session.mode === 'exam')
+        for (const question of questions) {
+          const value = session.answers[question.id];
+          results[question.id] = {
+            correct: value === question.answerIndex,
+            attempts: (results[question.id]?.attempts ?? 0) + 1,
+            lastAnswer: value ?? -1,
+          };
+        }
+      await update({ ...deck, results, session: { ...session, submitted: true } });
+      setConfirm(false);
+    });
+  }
+  if (session.submitted)
+    return (
+      <div className="narrow-page">
+        <button className="back-link" onClick={back}>
+          <ArrowLeft size={16} />
+          Về bộ đề
+        </button>
+        <section className="panel result-panel">
+          <span className="result-icon">
+            <GraduationCap size={38} />
+          </span>
+          <span className="eyebrow">ĐÃ HOÀN THÀNH</span>
+          <h1>Thêm một bước tiến!</h1>
+          <p>{deck.title}</p>
+          <div className="result-score">
+            {score}
+            <span> / {questions.length}</span>
+          </div>
+          <p>câu trả lời đúng · {Math.round((score / questions.length) * 100)}%</p>
+          <div className="result-stats">
+            <span>
+              <CheckCircle2 size={17} />
+              {score} đúng
+            </span>
+            <span>
+              <XCircle size={17} />
+              {answered - score} sai
+            </span>
+            <span>{questions.length - answered} chưa trả lời</span>
+          </div>
+          <div className="button-row centered">
+            <Button onClick={() => void start(deck, 'practice')}>
+              <RotateCcw size={17} />
+              Luyện lại
+            </Button>
+            <Button variant="secondary" onClick={back}>
+              Về bộ đề
+            </Button>
+          </div>
+        </section>
+        <section className="panel">
+          <h2>Xem lại bài làm</h2>
+          {questions.map((question, i) => {
+            const answer = session.answers[question.id];
+            return (
+              <details key={question.id} className="question-preview">
+                <summary>
+                  <span
+                    className={`question-number ${answer === question.answerIndex ? 'good' : 'bad'}`}
+                  >
+                    {i + 1}
+                  </span>
+                  <span>{question.text}</span>
+                  <ChevronDown size={16} />
+                </summary>
+                <div className="question-preview-body">
+                  <p>
+                    Bạn chọn:{' '}
+                    <strong>
+                      {answer === undefined
+                        ? 'Chưa trả lời'
+                        : `${letters[answer]}. ${question.options[answer]}`}
+                    </strong>
+                  </p>
+                  <p className="text-green">
+                    Đáp án đúng:{' '}
+                    <strong>
+                      {letters[question.answerIndex]}. {question.options[question.answerIndex]}
+                    </strong>
+                  </p>
+                  <p>{question.explanation}</p>
+                  <Source question={question} />
+                </div>
+              </details>
+            );
+          })}
+        </section>
+      </div>
+    );
+  if (!q)
+    return (
+      <div className="empty">
+        <h2>Bài làm chưa có câu hỏi hợp lệ.</h2>
+        <Button onClick={back}>Về bộ đề</Button>
+      </div>
+    );
+  return (
+    <>
+      <button className="back-link" onClick={back}>
+        <ArrowLeft size={16} />
+        Lưu và về bộ đề
+      </button>
+      <div className="study-header">
+        <div>
+          <span className="eyebrow">
+            {session.mode === 'exam'
+              ? 'THI THỬ'
+              : session.mode === 'wrong'
+                ? 'ÔN CÂU SAI'
+                : 'LUYỆN TẬP'}
+          </span>
+          <h1>{deck.title}</h1>
+        </div>
+        <Button variant="secondary" disabled={!!busy} onClick={() => setConfirm(true)}>
+          {session.mode === 'exam' ? 'Nộp bài' : 'Kết thúc'} <CheckCheck size={17} />
+        </Button>
+      </div>
+      <div className="study-layout">
+        <section className="panel question-panel">
+          <div className="question-top">
+            <span>
+              Câu <strong>{session.index + 1}</strong> / {questions.length}
+            </span>
+            <span>{answered} câu đã trả lời</span>
+          </div>
+          <div className="progress-track">
+            <div style={{ width: `${(answered / questions.length) * 100}%` }} />
+          </div>
+          <h2>{q.text}</h2>
+          <div className="answer-options">
+            {q.options.map((option, i) => {
+              const cls = reveal
+                ? i === q.answerIndex
+                  ? 'correct'
+                  : i === chosen
+                    ? 'incorrect'
+                    : ''
+                : i === chosen
+                  ? 'chosen'
+                  : '';
+              return (
+                <button
+                  key={q.id + i}
+                  className={`answer-option ${cls}`}
+                  disabled={!!busy || reveal}
+                  onClick={() => void answer(i)}
+                >
+                  <span className="answer-letter">{letters[i]}</span>
+                  <span>{option}</span>
+                  {reveal && i === q.answerIndex ? (
+                    <CheckCircle2 size={21} />
+                  ) : reveal && i === chosen ? (
+                    <XCircle size={21} />
+                  ) : null}
+                </button>
+              );
+            })}
+          </div>
+          {reveal && (
+            <div
+              className={`answer-feedback ${chosen === q.answerIndex ? 'good' : 'bad'}`}
+              role="status"
+            >
+              <strong>
+                {chosen === q.answerIndex ? <CheckCircle2 size={20} /> : <XCircle size={20} />}{' '}
+                {chosen === q.answerIndex
+                  ? 'Chính xác!'
+                  : 'Chưa đúng. Đáp án đúng là ' + letters[q.answerIndex] + '.'}
+              </strong>
+              <p>{q.explanation}</p>
+              {q.needsReview && (
+                <p className="text-amber">Câu này cần kiểm tra lại nguồn và đáp án.</p>
+              )}
+              <Source question={q} />
+            </div>
+          )}
+          <div className="question-navigation">
+            <Button
+              variant="secondary"
+              disabled={!!busy || session.index === 0}
+              onClick={() => void navigate(session.index - 1)}
+            >
+              <ArrowLeft size={16} />
+              Câu trước
+            </Button>
+            {session.index < questions.length - 1 ? (
+              <Button disabled={!!busy} onClick={() => void navigate(session.index + 1)}>
+                Câu tiếp <ArrowRight size={16} />
+              </Button>
+            ) : (
+              <Button disabled={!!busy} onClick={() => setConfirm(true)}>
+                {session.mode === 'exam' ? 'Nộp bài' : 'Xem kết quả'}
+                <CheckCheck size={17} />
+              </Button>
+            )}
+          </div>
+        </section>
+        <aside className="panel question-map">
+          <h3>Danh sách câu hỏi</h3>
+          <div className="question-map-grid">
+            {questions.map((item, i) => {
+              const answer = session.answers[item.id];
+              return (
+                <button
+                  key={item.id}
+                  aria-label={`Đến câu ${i + 1}`}
+                  aria-current={i === session.index ? 'step' : undefined}
+                  className={`${i === session.index ? 'current' : ''} ${answer !== undefined ? (session.mode === 'exam' ? 'filled' : answer === item.answerIndex ? 'good' : 'bad') : ''}`}
+                  disabled={!!busy}
+                  onClick={() => void navigate(i)}
+                >
+                  {i + 1}
+                </button>
+              );
+            })}
+          </div>
+          <p>
+            <span className="status-dot connected" />
+            Tiến độ được tự động lưu.
+          </p>
+          {session.mode === 'exam' && <p>Đáp án và giải thích sẽ hiện sau khi nộp bài.</p>}
+        </aside>
+      </div>
+      {confirm && (
+        <Modal
+          title={session.mode === 'exam' ? 'Nộp bài thi thử?' : 'Kết thúc bài ôn?'}
+          onClose={() => setConfirm(false)}
+        >
+          <p>
+            Bạn đã trả lời {answered}/{questions.length} câu.
+            {answered < questions.length
+              ? ' Các câu chưa trả lời sẽ được tính là chưa hoàn thành.'
+              : ''}
+          </p>
+          <div className="modal-actions">
+            <Button variant="secondary" onClick={() => setConfirm(false)}>
+              Làm tiếp
+            </Button>
+            <Button disabled={!!busy} onClick={() => void finish()}>
+              Xem kết quả
+            </Button>
+          </div>
+        </Modal>
+      )}
+    </>
+  );
+}
