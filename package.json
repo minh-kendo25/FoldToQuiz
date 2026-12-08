@@ -1,11 +1,19 @@
 {
   "name": "note2quiz",
-  "version": "0.7.0",
+  "version": "0.7.1",
   "description": "Import quizzes offline with local OCR, or generate questions with your own Gemini API key.",
   "private": true,
   "type": "module",
   "main": "dist-electron/main.js",
-  "author": "Note2Quiz contributors",
+  "author": {
+    "name": "minh-kendo25",
+    "url": "https://github.com/minh-kendo25"
+  },
+  "homepage": "https://github.com/minh-kendo25/Note2Quiz",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/minh-kendo25/Note2Quiz.git"
+  },
   "license": "MIT",
   "scripts": {
     "dev": "node scripts/dev.mjs",
@@ -15,6 +23,8 @@
     "test": "tsx --test tests/*.test.ts",
     "test:e2e": "npm run build && tsx scripts/smoke.ts && tsx scripts/image-smoke.ts && tsx scripts/ui-smoke.ts && tsx scripts/ai-smoke.ts",
     "test:portable": "node scripts/portable-smoke.mjs",
+    "installer:assets": "node scripts/installer-assets.mjs",
+    "predist": "npm run installer:assets",
     "dist": "npm run build && electron-builder --win nsis --x64 --publish never",
     "dist:portable": "npm run build && electron-builder --win portable --x64 --publish never",
     "format": "prettier --write .",
@@ -23,6 +33,7 @@
   "build": {
     "appId": "org.note2quiz.desktop",
     "productName": "Note2Quiz",
+    "copyright": "Copyright © 2026 Note2Quiz contributors",
     "directories": {
       "output": "release"
     },
@@ -31,6 +42,12 @@
       "dist-electron/**",
       "resources/ocr/**",
       "package.json"
+    ],
+    "extraFiles": [
+      {
+        "from": "LICENSE",
+        "to": "LICENSE.Note2Quiz.txt"
+      }
     ],
     "asar": true,
     "asarUnpack": [
@@ -50,8 +67,25 @@
     },
     "nsis": {
       "oneClick": false,
+      "perMachine": false,
+      "selectPerMachineByDefault": false,
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Note2Quiz",
+      "include": "build/installer.nsh",
+      "license": "build/license.rtf",
+      "installerIcon": "build/icon.ico",
+      "uninstallerIcon": "build/icon.ico",
+      "installerSidebar": "build/installerSidebar.bmp",
+      "uninstallerSidebar": "build/installerSidebar.bmp",
+      "installerHeader": "build/installerHeader.bmp",
+      "installerLanguages": [
+        "vi_VN"
+      ],
+      "uninstallDisplayName": "Note2Quiz",
+      "uninstallUrlHelp": "https://github.com/minh-kendo25/Note2Quiz/issues",
+      "uninstallUrlUpdateInfo": "https://github.com/minh-kendo25/Note2Quiz/releases",
       "differentialPackage": false,
       "useZip": true
     },
