@@ -137,7 +137,14 @@
   !define MUI_FINISHPAGE_RUN_FUNCTION N2QStartApp
   !insertmacro MUI_PAGE_FINISH
   Function N2QStartApp
-    !insertmacro StartApp
+    ; The standard install section already expands StartApp (which declares a
+    ; global variable). Use its function form here to avoid declaring it twice.
+    ${If} ${isUpdated}
+      StrCpy $1 "--updated"
+    ${Else}
+      StrCpy $1 ""
+    ${EndIf}
+    ${StdUtils.ExecShellAsUser} $0 "$launchLink" "open" "$1"
   FunctionEnd
 !macroend
 
