@@ -14,7 +14,7 @@ const section = /^\s*(?:phần|part|section|dạng|問題)\s*(?:\d+|[IVX]+)\b/iu
 const tableHeading =
   /^\s*(?:解答(?:一覧)?|答え一覧|answer\s*key|answers|(?:bảng\s+)?(?:tổng\s+hợp\s+)?đáp\s*án)(?:\s+tham\s+khảo)?\s*[:：]?\s*(?:[（(].*[）)]|[—–-]\s*\d+\s*(?:câu|questions)?)?\s*$/iu;
 const localAnswer =
-  /(?:đáp\s*án(?:\s*đúng)?|(?:correct\s+)?answers?\b|正解|答え)\s*(?:[:：=\-]|là|is|are)?\s*([A-Ha-h1-8①②③④⑤⑥⑦⑧]+(?:\s*(?:[,;+\/&]|and|và)\s*[A-Ha-h1-8①②③④⑤⑥⑦⑧]+)*)(?=$|[\s。.,;])/iu;
+  /(?:đáp[^\S\r\n]*án(?:[^\S\r\n]*đúng)?|(?:correct[^\S\r\n]+)?answers?\b|正解|答え)[^\S\r\n]*(?:[:：=\-]|là|is|are)?[^\S\r\n]*([A-Ha-h1-8①②③④⑤⑥⑦⑧]+(?:[^\S\r\n]*(?:[,;+\/&]|and|và)[^\S\r\n]*[A-Ha-h1-8①②③④⑤⑥⑦⑧]+)*)(?=$|[\s。.,;])/iu;
 const tablePair =
   /(?:^|[\s:：,;|])(?:(?:câu|question|問)\s*)?(\d{1,4})\s*[.\-:)]?\s*([A-Ha-h1-8①②③④⑤⑥⑦⑧]+(?:\s*[,;+\/&]\s*[A-Ha-h1-8①②③④⑤⑥⑦⑧]+)*)(?=$|[\s,;|])/giu;
 const answerIndex = (s: string) => {
