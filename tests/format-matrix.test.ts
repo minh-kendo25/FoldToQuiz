@@ -259,3 +259,21 @@ test('formatting never leaks between questions with repeated option text', () =>
   assert.equal(r.questions.length, 2);
   assert.ok(r.questions.every((q) => q.answerIndex === null && !q.proposedAnswerIndexes));
 });
+
+for (const [stem, key, expected] of [
+  ['Who answered?', 'Answer is B', [1]],
+  ['Which value?', 'Correct answers: B', [1]],
+  ['Select two answers', 'Answers: BD', [1, 3]],
+] as const)
+  test('inline answer wording: ' + key, () => {
+    const text = ['Question 1. ' + stem, ...lines.slice(1), key].join('\n');
+    const r = extractOffline({
+      id: 'x',
+      fileName: 'f.txt',
+      characters: text.length,
+      warnings: [],
+      units: [{ label: 'text', text }],
+    });
+    assert.equal(r.questions.length, 1);
+    assert.deepEqual(r.questions[0].answerIndexes ?? [r.questions[0].answerIndex], [...expected]);
+  });
