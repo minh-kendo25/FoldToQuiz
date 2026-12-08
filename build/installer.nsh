@@ -77,6 +77,9 @@
     ${If} ${isUpdated}
       Abort
     ${EndIf}
+    ; Apply the stock directory normalization before showing the confirmation,
+    ; rather than letting the install-files page change the displayed path later.
+    Call instFilesPre
     !insertmacro MUI_HEADER_TEXT "Sẵn sàng cài đặt" "Kiểm tra thư mục và chọn cách mở Note2Quiz."
     nsDialogs::Create 1018
     Pop $0
