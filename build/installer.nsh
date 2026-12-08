@@ -4,8 +4,6 @@
 
 !define MUI_LICENSEPAGE_CHECKBOX
 !define MUI_LICENSEPAGE_CHECKBOX_TEXT "Tôi đã đọc thông tin trên và đồng ý với giấy phép MIT."
-!define MUI_LICENSEPAGE_TITLE "Giấy phép và dữ liệu của bạn"
-!define MUI_LICENSEPAGE_SUBTITLE "Đọc thông tin trước khi tiếp tục cài đặt Note2Quiz."
 !define MUI_LICENSEPAGE_TEXT_TOP "Note2Quiz miễn phí, mã nguồn mở. Chức năng offline không cần API key."
 !define MUI_LICENSEPAGE_TEXT_BOTTOM "Đánh dấu ô bên dưới để tiếp tục, hoặc chọn Hủy để thoát."
 
@@ -54,6 +52,8 @@
   !define MUI_WELCOMEPAGE_TITLE_3LINES
   !define MUI_WELCOMEPAGE_TEXT "Biến PDF, Word và PowerPoint thành bộ đề ôn tập ngay trên máy.$\r$\n$\r$\nBộ cài sẽ giúp bạn chọn thư mục, tạo shortcut và bắt đầu sử dụng Note2Quiz.$\r$\n$\r$\nMiễn phí · Mã nguồn mở · Giấy phép MIT$\r$\n$\r$\nPhiên bản ${VERSION} · Windows 64-bit$\r$\nPhát triển bởi minh-kendo25 và cộng đồng.$\r$\n$\r$\nChọn Tiếp tục để bắt đầu."
   !insertmacro MUI_PAGE_WELCOME
+  !define MUI_PAGE_HEADER_TEXT "Giấy phép và dữ liệu của bạn"
+  !define MUI_PAGE_HEADER_SUBTEXT "Đọc thông tin trước khi tiếp tục cài đặt Note2Quiz."
 !macroend
 
 !macro customInit
@@ -96,7 +96,7 @@
     Pop $N2QStartMenuControl
     ${NSD_SetState} $N2QStartMenuControl $N2QStartMenuState
     ${NSD_OnClick} $N2QStartMenuControl N2QOptionsChanged
-    ${NSD_CreateLabel} 0u 111u 300u 45u "Không cần API key để cài đặt hoặc ôn đề offline.$\r$\nBạn có thể thiết lập Gemini sau trong ứng dụng.$\r$\n$\r$\nChọn Cài đặt để tiếp tục, hoặc Quay lại để đổi thư mục."
+    ${NSD_CreateLabel} 0u 111u 300u 36u "Không cần API key để cài đặt hoặc ôn đề offline.$\r$\nThiết lập Gemini sau trong ứng dụng.$\r$\nChọn Cài đặt để bắt đầu."
     Pop $0
     nsDialogs::Show
   FunctionEnd
