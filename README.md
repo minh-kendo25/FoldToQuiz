@@ -10,14 +10,13 @@ Tiếng Việt · [English](README.en.md)
 
 ## Tải ứng dụng Windows
 
-[![Tải portable — mở dùng ngay](docs/download-portable.svg)](https://github.com/minh-kendo25/Note2Quiz/releases/latest/download/Note2Quiz-0.7.1-x64-portable.exe)
-[![Tải bộ cài Windows](docs/download-setup.svg)](https://github.com/minh-kendo25/Note2Quiz/releases/latest/download/Note2Quiz-0.7.1-x64-setup.exe)
+[![Tải Note2Quiz cho Windows](docs/download-setup.svg)](https://github.com/minh-kendo25/Note2Quiz/releases/latest/download/Note2Quiz-0.7.1-x64-setup.exe)
 
-**Windows 10/11 64-bit.** Chọn **portable** để mở dùng thử mà không cần cài đặt, hoặc **bộ cài** để thêm ứng dụng và shortcut vào máy. Không cần cài Node.js khi dùng các file `.exe` này.
+**Windows 10/11 64-bit.** Tải về, mở file `.exe` và làm theo hướng dẫn cài đặt. Không cần cài Node.js.
 
 Bộ cài: **Chào mừng → Giấy phép và dữ liệu → Phạm vi cài → Thư mục → Shortcut → Hoàn tất**. Ô đồng ý giấy phép cần được chọn trước khi tiếp tục. [Chi tiết bộ cài và kiểm thử](docs/windows-installer.md).
 
-Khi nâng cấp từ 0.2.0, hãy lưu bài đang làm và đóng cửa sổ Note2Quiz cũ trước khi mở bản mới. Bộ đề và key mã hóa trong dữ liệu ứng dụng vẫn được giữ nguyên.
+Trước khi nâng cấp, hãy lưu bài đang làm và đóng cửa sổ Note2Quiz cũ. Bộ đề và key mã hóa trong dữ liệu ứng dụng vẫn được giữ nguyên.
 
 [Xem các bản phát hành và mã SHA-256](https://github.com/minh-kendo25/Note2Quiz/releases). Nếu repo đang private, bạn cần đăng nhập GitHub bằng tài khoản có quyền truy cập để tải.
 

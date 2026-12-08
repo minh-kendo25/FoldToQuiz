@@ -8,9 +8,9 @@ An open-source Windows desktop app that turns existing exams into interactive qu
 
 ## Download for Windows
 
-**[Download portable — no installation required](https://github.com/minh-kendo25/Note2Quiz/releases/latest/download/Note2Quiz-0.7.1-x64-portable.exe)** · **[Download Windows installer](https://github.com/minh-kendo25/Note2Quiz/releases/latest/download/Note2Quiz-0.7.1-x64-setup.exe)**
+**[Download Note2Quiz for Windows](https://github.com/minh-kendo25/Note2Quiz/releases/latest/download/Note2Quiz-0.7.1-x64-setup.exe)**
 
-Windows 10/11 x64. No Node.js installation is needed for these executables. See [all releases and SHA-256 checksums](https://github.com/minh-kendo25/Note2Quiz/releases). Private repository downloads require signing in with an account that has access.
+Windows 10/11 x64. Download the `.exe`, open it and follow the setup wizard. No Node.js installation is needed. See [all releases and SHA-256 checksums](https://github.com/minh-kendo25/Note2Quiz/releases). Private repository downloads require signing in with an account that has access.
 
 Version 0.7.1 adds a branded Vietnamese setup wizard with a welcome page, explicit MIT acceptance and data notice, installation scope/directory, shortcut options and a completion page. It retains the offline import and Gemini batching improvements from 0.7.0. Standard uninstall preserves local study data. The installer and app remain unsigned; publisher metadata does not replace code signing.
 
