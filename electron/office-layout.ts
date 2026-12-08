@@ -10,6 +10,7 @@ import { readingOrder } from './layout.js';
 type Node = Record<string, any>;
 type Part = {
   text?: string;
+  emphasis?: import('../shared/model.js').Emphasis[];
   image?: string;
   x?: number;
   y?: number;
@@ -19,7 +20,14 @@ type Part = {
   label?: string;
   frame?: SourceFrame;
 };
-type Recognize = (image: Buffer, label: string) => Promise<{ text: string; confidence: number }>;
+type Recognize = (
+  image: Buffer,
+  label: string,
+) => Promise<{
+  text: string;
+  confidence: number;
+  emphasis?: import('../shared/model.js').Emphasis[];
+}>;
 const ordered = new XMLParser({
   preserveOrder: true,
   ignoreAttributes: false,
@@ -102,6 +110,18 @@ function walkWord(
           choices.find((c) => 'mc:Fallback' in c) ??
           choices[0];
         if (usable) walkWord([usable], rels, parts, comments, emitted, inCell);
+      } else if (tag === 'w:r' && Array.isArray(children)) {
+        const runText = text(children, 'w:t'),
+          props = find(children, 'w:rPr')?.['w:rPr'] ?? [];
+        const color = find(props, 'w:color')?.[':@']?.['@_w:val'];
+        const bold = find(props, 'w:b'),
+          enabled = bold && !['0', 'false', 'off'].includes(String(bold[':@']?.['@_w:val'] ?? '1'));
+        const marks: import('../shared/model.js').Emphasis[] = [];
+        if (isRed(color)) marks.push({ text: runText, kind: 'red' });
+        if (enabled) marks.push({ text: runText, kind: 'bold' });
+        const start = parts.length;
+        walkWord(children, rels, parts, comments, emitted, inCell);
+        if (parts[start]) parts[start].emphasis = marks;
       } else if (tag === 'w:t') parts.push({ text: text([node], 'w:t') });
       else if (tag === 'w:tab') parts.push({ text: '\t' });
       else if (tag === 'w:br' || tag === 'w:cr') parts.push({ text: '\n' });
@@ -122,6 +142,31 @@ function walkWord(
         if (tag === 'w:tc') parts.push({ text: '\t' });
       }
     }
+}
+function isRed(value: unknown) {
+  if (typeof value !== 'string' || !/^#?[a-f0-9]{6}$/i.test(value)) return false;
+  const n = parseInt(value.replace('#', ''), 16),
+    r = n >> 16,
+    g = (n >> 8) & 255,
+    b = n & 255;
+  return r > 120 && r > g * 1.5 && r > b * 1.5;
+}
+function styledSlide(ns: Node[]): import('../shared/model.js').Emphasis[] {
+  const out: import('../shared/model.js').Emphasis[] = [];
+  for (const node of ns)
+    for (const [tag, value] of Object.entries(node))
+      if (Array.isArray(value)) {
+        if (tag === 'a:r') {
+          const p = find(value, 'a:rPr'),
+            props = p?.['a:rPr'] ?? [],
+            t = text(value, 'a:t'),
+            color = find(props, 'a:srgbClr')?.[':@']?.['@_val'];
+          if (isRed(color)) out.push({ text: t, kind: 'red' });
+          if (['1', 'true'].includes(String(p?.[':@']?.['@_b'])))
+            out.push({ text: t, kind: 'bold' });
+        } else out.push(...styledSlide(value));
+      }
+  return out;
 }
 function slideParts(
   nodes: Node[],
@@ -187,7 +232,8 @@ function slideParts(
                     .join('\t'),
                 );
           } else collect(children);
-          if (paragraphs.length) parts.push({ text: paragraphs.join('\n'), ...box });
+          if (paragraphs.length)
+            parts.push({ text: paragraphs.join('\n'), emphasis: styledSlide(children), ...box });
         }
       } else slideParts(children, rels, parts, offset);
     }
@@ -202,7 +248,10 @@ export async function readOffice(
   assets?: AssetCollector,
 ): Promise<SourceUnit[]> {
   const units: SourceUnit[] = [];
-  const cache = new Map<string, { text: string; confidence: number }>();
+  const cache = new Map<
+    string,
+    { text: string; confidence: number; emphasis?: import('../shared/model.js').Emphasis[] }
+  >();
   const referenced = new Set<string>();
   const consume = async (parts: Part[], label: string) => {
     const resolved: Part[] = [];
@@ -243,6 +292,7 @@ export async function readOffice(
           image: undefined,
           text: result.text,
           confidence: result.confidence,
+          emphasis: result.emphasis,
           label: `${label} · OCR ${path.posix.basename(part.image)} · vị trí ${resolved.length + 1}`,
           frame: {
             id: `${label}-image-${resolved.length + 1}`,
@@ -272,9 +322,11 @@ export async function readOffice(
           )
         : resolved;
     let buffer = '';
+    let emphasis: import('../shared/model.js').Emphasis[] = [];
     const flush = () => {
-      if (buffer.trim()) units.push({ label, text: buffer.trim() });
+      if (buffer.trim()) units.push({ label, text: buffer.trim(), emphasis });
       buffer = '';
+      emphasis = [];
     };
     for (const part of orderedParts) {
       if (part.confidence !== undefined) {
@@ -283,12 +335,16 @@ export async function readOffice(
           label: part.label!,
           text: part.text!,
           confidence: part.confidence,
+          emphasis: part.emphasis,
           frame: part.frame,
         });
       } else if (part.label) {
         flush();
         units.push({ label: part.label, text: part.text ?? '' });
-      } else buffer += (part.text ?? '') + (ext === '.pptx' ? '\n' : '');
+      } else {
+        buffer += (part.text ?? '') + (ext === '.pptx' ? '\n' : '');
+        emphasis.push(...(part.emphasis ?? []));
+      }
     }
     flush();
   };

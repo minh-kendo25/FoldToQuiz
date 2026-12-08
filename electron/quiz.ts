@@ -2,58 +2,12 @@ import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { questionSchema, type Question, type SourceUnit } from '../shared/model.js';
 
-export function splitSources(units: SourceUnit[], limit = 14000): SourceUnit[][] {
-  const pieces: SourceUnit[] = [];
-  for (const unit of units) {
-    for (let at = 0; at < unit.text.length;) {
-      let end = Math.min(at + limit, unit.text.length);
-      if (end < unit.text.length) {
-        const boundary = unit.text.lastIndexOf('\n', end);
-        if (boundary > at + limit / 2) end = boundary;
-      }
-      pieces.push({ label: unit.label, text: unit.text.slice(at, end) });
-      at = end;
-    }
-  }
-  const chunks: SourceUnit[][] = [];
-  let chunk: SourceUnit[] = [];
-  let size = 0;
-  for (const p of pieces) {
-    if (size + p.text.length > limit && chunk.length) {
-      chunks.push(chunk);
-      chunk = [];
-      size = 0;
-    }
-    chunk.push(p);
-    size += p.text.length;
-  }
-  if (chunk.length) chunks.push(chunk);
-  return chunks;
-}
-export function allocateChunks(all: SourceUnit[][], count: number) {
-  // Visit evenly spaced portions when a small quiz cannot cover every chunk.
-  const batches = Math.min(all.length, count);
-  const chunks = Array.from(
-    { length: batches },
-    (_, i) => all[Math.floor((i * all.length) / batches)],
-  );
-  const counts = chunks.map((_, i) => Math.floor(count / batches) + (i < count % batches ? 1 : 0));
-  const requests: SourceUnit[][] = [];
-  const sizes: number[] = [];
-  chunks.forEach((chunk, i) => {
-    let left = counts[i];
-    while (left > 0) {
-      requests.push(chunk);
-      sizes.push(Math.min(8, left));
-      left -= Math.min(8, left);
-    }
-  });
-  return { chunks: requests, counts: sizes };
-}
+export { splitSources, allocateChunks } from '../shared/request-plan.js';
 const aiQuestion = z.object({
   text: z.string(),
-  options: z.array(z.string()).length(4),
-  answerIndex: z.number().int().min(0).max(3),
+  options: z.array(z.string()).min(2).max(8),
+  answerIndex: z.number().int().min(0).max(7),
+  answerIndexes: z.array(z.number().int().min(0).max(7)).min(1).max(8).optional(),
   explanation: z.string(),
   sourceLabel: z.string(),
   sourceQuote: z.string(),
@@ -74,13 +28,17 @@ export function validateGenerated(value: unknown, units: SourceUnit[], max: numb
         normalize(q.sourceQuote).length >= 12 &&
         normalize(u.text).includes(normalize(q.sourceQuote)),
     );
+    const picture = units.find((u) => u.label === q.sourceLabel && u.frame?.assetIds.length);
     questions.push(
       questionSchema.parse({
         ...q,
+        selectionMode: q.answerIndexes && q.answerIndexes.length > 1 ? 'multiple' : 'single',
         id: randomUUID(),
-        sourceLabel: source?.label ?? 'Chưa xác minh nguồn',
+        sourceLabel: source?.label ?? picture?.label ?? 'Chưa xác minh nguồn',
+        sourceAssetIds: picture?.frame?.assetIds,
         sourceQuote: source ? q.sourceQuote : '',
-        needsReview: !source || new Set(q.options.map(normalize)).size !== 4,
+        needsReview:
+          !!picture || !source || new Set(q.options.map(normalize)).size !== q.options.length,
       }),
     );
     if (questions.length === max) break;
@@ -98,8 +56,9 @@ export const responseSchema = {
         type: 'OBJECT',
         properties: {
           text: { type: 'STRING' },
-          options: { type: 'ARRAY', items: { type: 'STRING' }, minItems: 4, maxItems: 4 },
+          options: { type: 'ARRAY', items: { type: 'STRING' }, minItems: 2, maxItems: 8 },
           answerIndex: { type: 'INTEGER' },
+          answerIndexes: { type: 'ARRAY', items: { type: 'INTEGER' }, minItems: 1, maxItems: 8 },
           explanation: { type: 'STRING' },
           sourceLabel: { type: 'STRING' },
           sourceQuote: { type: 'STRING' },

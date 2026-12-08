@@ -8,11 +8,11 @@ An open-source Windows desktop app that turns existing exams into interactive qu
 
 ## Download for Windows
 
-**[Download portable — no installation required](https://github.com/minh-kendo25/Note2Quiz/releases/latest/download/Note2Quiz-0.6.0-x64-portable.exe)** · **[Download Windows installer](https://github.com/minh-kendo25/Note2Quiz/releases/latest/download/Note2Quiz-0.6.0-x64-setup.exe)**
+**[Download portable — no installation required](https://github.com/minh-kendo25/Note2Quiz/releases/latest/download/Note2Quiz-0.7.0-x64-portable.exe)** · **[Download Windows installer](https://github.com/minh-kendo25/Note2Quiz/releases/latest/download/Note2Quiz-0.7.0-x64-setup.exe)**
 
 Windows 10/11 x64. No Node.js installation is needed for these executables. See [all releases and SHA-256 checksums](https://github.com/minh-kendo25/Note2Quiz/releases). Private repository downloads require signing in with an account that has access.
 
-Version 0.6.0 redesigns the interface with a compact library, searchable question navigator, missing-answer filter, inline answer editing and a persistent save bar. Offline OCR, source image review and exact-set grading remain available. Close older versions before upgrading.
+Version 0.7.0 expands format and answer regression tests, proposes red/bold answer cues for confirmation, associates image questions with final answer keys and batches Gemini input across pages. AI image fallback requires an explicit Generate action.
 
 Open the app → **Cài đặt AI** → add your API key → **Tạo bộ đề**. A sample quiz is included to try the UI without a key. This first build is unsigned; Gemini integration has been tested with mocked responses, not a live API key.
 

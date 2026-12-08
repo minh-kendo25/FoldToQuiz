@@ -27,6 +27,8 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Packaged image check failed' }
           npx tsx scripts/ui-smoke.ts
           if ($LASTEXITCODE -ne 0) { throw 'Packaged UI check failed' }
+          npx tsx scripts/ai-smoke.ts
+          if ($LASTEXITCODE -ne 0) { throw 'Packaged AI fallback check failed' }
       - uses: actions/upload-artifact@v4
         with:
           name: Note2Quiz-Windows

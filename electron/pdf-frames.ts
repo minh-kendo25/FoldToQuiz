@@ -121,6 +121,7 @@ export function overlapRows(previous: Canvas, next: Canvas): number {
 
 export class PdfFrames {
   readonly units: SourceUnit[] = [];
+  private pageEmphasis = new Map<number, import('../shared/model.js').Emphasis[]>();
   private pending: Pending | null = null;
   private count = 0;
   constructor(
@@ -148,6 +149,7 @@ export class PdfFrames {
       Math.max(3, Math.round(pending.canvas.height * scale)),
     );
     input.getContext('2d').drawImage(pending.canvas, 0, 0, input.width, input.height);
+    const rasterMarks: import('../shared/model.js').Emphasis[] = [];
     let text = '',
       confidence = 0;
     if (pending.canvas.height >= 14 && pending.canvas.width >= 20) {
@@ -161,6 +163,26 @@ export class PdfFrames {
         }
         return true;
       });
+      for (const line of lines ?? []) {
+        const x = Math.max(0, Math.floor(line.x)),
+          y = Math.max(0, Math.floor(line.y)),
+          w = Math.min(input.width - x, Math.ceil(line.width)),
+          h = Math.min(input.height - y, Math.ceil(line.height));
+        if (w <= 0 || h <= 0) continue;
+        const data = input.getContext('2d').getImageData(x, y, w, h).data;
+        let ink = 0,
+          red = 0;
+        for (let i = 0; i < data.length; i += 8) {
+          const r = data[i],
+            g = data[i + 1],
+            b = data[i + 2];
+          if (Math.min(r, g, b) < 180) {
+            ink++;
+            if (r > 120 && r > g * 1.5 && r > b * 1.5) red++;
+          }
+        }
+        if (red > 8 && red > ink * 0.45) rasterMarks.push({ text: line.text, kind: 'red' });
+      }
       const merged = overlayNative(
         lines ?? [],
         pending.native.map((l) => ({
@@ -181,6 +203,7 @@ export class PdfFrames {
       label: label + ' · OCR',
       text,
       confidence,
+      emphasis: rasterMarks,
       frame: {
         id: `frame-${this.count}`,
         label,
@@ -278,6 +301,43 @@ export class PdfFrames {
       return;
     }
     const { OPS } = await import('pdfjs-dist/legacy/build/pdf.mjs');
+    const styled: import('../shared/model.js').Emphasis[] = [];
+    let red = false,
+      bold = false;
+    const styles: { red: boolean; bold: boolean }[] = [];
+    for (let i = 0; i < operations.fnArray.length; i++) {
+      const op = operations.fnArray[i],
+        a = operations.argsArray[i];
+      if (op === OPS.save) styles.push({ red, bold });
+      else if (op === OPS.restore) {
+        const old = styles.pop();
+        red = old?.red ?? false;
+        bold = old?.bold ?? false;
+      } else if (op === OPS.setFillRGBColor) {
+        const v = typeof a[0] === 'string' ? a[0] : null;
+        const c = v ? parseInt(v.replace('#', ''), 16) : 0;
+        const r = v ? c >> 16 : a[0],
+          g = v ? (c >> 8) & 255 : a[1],
+          b = v ? c & 255 : a[2];
+        red = r > g * 1.5 && r > b * 1.5 && r > (r <= 1 ? 0.45 : 120);
+      } else if (op === OPS.setFillGray || op === OPS.setFillCMYKColor) red = false;
+      else if (op === OPS.setFont) {
+        try {
+          const f = page.commonObjs.get(a[0]);
+          bold = !!f.bold || /bold|black|heavy/i.test(f.name ?? '');
+        } catch {
+          bold = false;
+        }
+      } else if (op === OPS.showText || op === OPS.showSpacedText) {
+        const t = (a[0] ?? [])
+          .filter((g: any) => g && typeof g === 'object')
+          .map((g: any) => g.unicode ?? '')
+          .join('');
+        if (t && red) styled.push({ text: t, kind: 'red' });
+        if (t && bold) styled.push({ text: t, kind: 'bold' });
+      }
+    }
+    this.pageEmphasis.set(number, styled);
     const content = await page.getTextContent(),
       extracted = pdfText(content, operations, OPS);
     const native = mergeTextRows(
@@ -475,6 +535,10 @@ export class PdfFrames {
   }
   async finish() {
     await this.flush();
+    for (const unit of this.units) {
+      const page = Number(unit.label.match(/Trang (\d+)/)?.[1]);
+      unit.emphasis = [...(unit.emphasis ?? []), ...(this.pageEmphasis.get(page) ?? [])];
+    }
     return this.units;
   }
 }

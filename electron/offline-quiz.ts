@@ -1,3 +1,4 @@
+import { applyFormatting } from './format-answers.js';
 import { randomUUID } from 'node:crypto';
 import type { DocumentData, OfflineImport, OfflineQuestion } from '../shared/model.js';
 import { parseAnswerSymbols, expectedAnswers } from '../shared/source-answers.js';
@@ -379,7 +380,7 @@ export function extractClassic(document: DocumentData): OfflineImport {
   };
 }
 
-export function extractOffline(document: DocumentData): OfflineImport {
+function extractStructured(document: DocumentData): OfflineImport {
   const frames = document.units.filter((u) => u.frame);
   if (!frames.length) return extractClassic(document);
   const native = extractClassic({ ...document, units: document.units.filter((u) => !u.frame) });
@@ -550,4 +551,45 @@ export function extractOffline(document: DocumentData): OfflineImport {
       joinedFrames: joined,
     },
   };
+}
+
+export function extractOffline(document: DocumentData): OfflineImport {
+  const result = extractStructured(document);
+  if (document.units.some((u) => u.frame)) {
+    const global = extractClassic({
+      ...document,
+      units: document.units.map((u) => ({
+        ...u,
+        text: [u.text, u.frame?.caption].filter(Boolean).join('\n'),
+      })),
+    });
+    const signature = (q: OfflineQuestion) =>
+      JSON.stringify([q.text, ...q.options].map((s) => s.replace(/\s+/g, ' ').trim()));
+    for (const q of result.questions) {
+      const matches = global.questions.filter(
+        (g) =>
+          signature(g) === signature(q) &&
+          g.answerEvidence?.kind === 'table' &&
+          g.answerIndex !== null,
+      );
+      if (matches.length !== 1) continue;
+      const other = matches[0];
+      if (q.answerIndex === null) {
+        q.answerIndex = other.answerIndex;
+        q.answerIndexes = other.answerIndexes;
+        q.selectionMode = other.selectionMode;
+        q.answerEvidence = other.answerEvidence;
+        q.explanation = other.explanation;
+      } else if (correctAnswers(q).join(',') !== correctAnswers(other).join(',')) {
+        q.answerIndex = null;
+        q.answerIndexes = undefined;
+        q.answerEvidence = undefined;
+        q.importWarnings = [
+          ...(q.importWarnings ?? []),
+          'Đáp án sau câu và bảng cuối tài liệu không khớp.',
+        ].slice(0, 8);
+      }
+    }
+  }
+  return applyFormatting(document, result);
 }

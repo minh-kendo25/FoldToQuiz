@@ -6,12 +6,12 @@ Tiếng Việt · [English](README.en.md)
 
 Ứng dụng Windows mã nguồn mở giúp chuyển đề có sẵn trong PDF, Word và PowerPoint thành bộ câu hỏi trắc nghiệm **offline, không cần key**. Có thể dùng thêm Gemini với **API key của chính bạn** để tạo câu hỏi mới từ lý thuyết. Luyện tập, thi thử và ôn lại câu sai ngay trên máy.
 
-> Phiên bản 0.6.0 thiết kế lại giao diện: thư viện gọn hơn, kiểm tra từng câu với danh sách tìm kiếm, lọc câu thiếu đáp án và chọn đáp án trực tiếp cạnh lựa chọn. Vẫn giữ OCR offline và câu nhiều đáp án của bản 0.5.0.
+> Phiên bản 0.7.0 mở rộng kiểm thử bố cục và đáp án, gợi ý từ màu đỏ/chữ đậm để xác nhận, nối bảng đáp án cuối file với câu trong ảnh và gom nhiều trang vào một lượt Gemini. Chỉ gửi tài liệu khi bạn chủ động bấm tạo câu hỏi.
 
 ## Tải ứng dụng Windows
 
-[![Tải portable — mở dùng ngay](docs/download-portable.svg)](https://github.com/minh-kendo25/Note2Quiz/releases/latest/download/Note2Quiz-0.6.0-x64-portable.exe)
-[![Tải bộ cài Windows](docs/download-setup.svg)](https://github.com/minh-kendo25/Note2Quiz/releases/latest/download/Note2Quiz-0.6.0-x64-setup.exe)
+[![Tải portable — mở dùng ngay](docs/download-portable.svg)](https://github.com/minh-kendo25/Note2Quiz/releases/latest/download/Note2Quiz-0.7.0-x64-portable.exe)
+[![Tải bộ cài Windows](docs/download-setup.svg)](https://github.com/minh-kendo25/Note2Quiz/releases/latest/download/Note2Quiz-0.7.0-x64-setup.exe)
 
 **Windows 10/11 64-bit.** Chọn **portable** để mở dùng thử mà không cần cài đặt, hoặc **bộ cài** để thêm ứng dụng và shortcut vào máy. Không cần cài Node.js khi dùng các file `.exe` này.
 

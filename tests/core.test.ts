@@ -27,13 +27,13 @@ test('splitting preserves every character and bounds request size', () => {
     plan.counts.reduce((a, b) => a + b, 0),
     17,
   );
-  assert.equal(plan.chunks.length, 17);
+  assert.equal(plan.chunks.length, 2);
   const large = allocateChunks([[{ label: 'Trang 1', text: 'Nội dung' }]], 100);
   assert.equal(
     large.counts.reduce((a, b) => a + b, 0),
     100,
   );
-  assert.ok(large.counts.every((n) => n <= 8));
+  assert.ok(large.counts.every((n) => n <= 20));
 });
 test('source evidence is checked against the actual supplied passage', () => {
   const base = {

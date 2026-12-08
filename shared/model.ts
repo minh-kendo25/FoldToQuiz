@@ -22,7 +22,7 @@ export const questionSchema = z
     importWarnings: z.array(z.string().max(400)).max(8).optional(),
     answerEvidence: z
       .object({
-        kind: z.enum(['inline', 'table']),
+        kind: z.enum(['inline', 'table', 'format']),
         label: z.string().max(200),
         text: z.string().max(500),
       })
@@ -151,7 +151,14 @@ export type SourceFrame = {
   joined?: boolean;
   warnings: string[];
 };
-export type SourceUnit = { label: string; text: string; confidence?: number; frame?: SourceFrame };
+export type Emphasis = { text: string; kind: 'red' | 'bold' };
+export type SourceUnit = {
+  label: string;
+  text: string;
+  confidence?: number;
+  frame?: SourceFrame;
+  emphasis?: Emphasis[];
+};
 export type DocumentData = {
   id: string;
   fileName: string;

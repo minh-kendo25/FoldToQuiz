@@ -1,3 +1,4 @@
+import { aiSources, splitSources, allocateChunks } from '../shared/request-plan';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   ArrowLeft,
@@ -645,6 +646,10 @@ function CreateView({
   const [draft, setDraft] = useState<OfflineImport | null>(null);
   const [sourceEdit, setSourceEdit] = useState<{ index: number; text: string } | null>(null);
   const aiSettingsRef = useRef<HTMLDivElement>(null);
+  const requestPlan =
+    document && Number.isInteger(count) && count >= 4 && count <= 100
+      ? allocateChunks(splitSources(aiSources(document, mode)), count)
+      : null;
   const job = state.job;
   async function loaded(d: DocumentData | null) {
     if (d) {
@@ -979,8 +984,11 @@ function CreateView({
             <div className="privacy-line">
               <ShieldCheck size={18} />
               <p>
-                Nội dung văn bản sẽ được gửi trực tiếp đến Google bằng API key của bạn. Bộ đề được
-                lưu trên máy.
+                {requestPlan
+                  ? `Dự kiến ${requestPlan.chunks.length} lượt gọi tạo nội dung, gom theo dung lượng, không theo từng trang. Lượt thử lại có thể làm tăng tổng. `
+                  : ''}{' '}
+                Văn bản và ảnh nguồn (nếu có) chỉ gửi đến Google khi bấm Tạo câu hỏi; dùng key của
+                bạn.
               </p>
             </div>
           )}
@@ -1020,6 +1028,10 @@ function CreateView({
                       ),
                     );
                     setMethod('ai');
+                    if (!state.keys.length) {
+                      settings();
+                      return;
+                    }
                     requestAnimationFrame(() => {
                       aiSettingsRef.current?.scrollIntoView({
                         behavior: 'smooth',

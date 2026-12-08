@@ -1,3 +1,4 @@
+import { aiSources } from '../shared/request-plan.js';
 import { app, BrowserWindow, dialog, ipcMain, Menu, safeStorage, shell, clipboard } from 'electron';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -101,6 +102,20 @@ async function runJob() {
     while (job.next < job.chunks.length) {
       signal.throwIfAborted();
       const units = job.chunks[job.next];
+      const images: { label: string; data: string }[] = [];
+      let imageBytes = 0;
+      const usedImages = new Set<string>();
+      for (const unit of units)
+        for (const id of unit.frame?.assetIds ?? []) {
+          if (usedImages.has(id)) continue;
+          usedImages.add(id);
+          const data = await media.get(id);
+          if (!data) throw Error('Thiếu ảnh nguồn; chọn lại tài liệu trước khi nhận dạng AI.');
+          imageBytes += Math.ceil(data.length * 0.75);
+          if (imageBytes > 6_000_000)
+            throw Error('Ảnh cho một lượt vượt 6 MB. Hãy chia tài liệu nhỏ hơn trước khi dùng AI.');
+          images.push({ label: unit.label, data });
+        }
       const value = await gemini.generate(
         store.data.settings.model,
         units,
@@ -112,6 +127,7 @@ async function runJob() {
           notify(job);
         },
         job.questions.map((q) => q.text),
+        images,
       );
       signal.throwIfAborted();
       const questions = validateGenerated(value, units, job.counts[job.next]);
@@ -128,6 +144,12 @@ async function runJob() {
       createdAt: new Date().toISOString(),
       fileName: job.document.fileName,
       questions: job.questions,
+      assets: Object.fromEntries(
+        [...new Set(job.questions.flatMap((q) => q.sourceAssetIds ?? []))].map((id) => [
+          id,
+          job.document.assets![id],
+        ]),
+      ),
       results: {},
       session: null,
     });
@@ -328,12 +350,7 @@ function register() {
     if (!document) throw new Error('Chọn lại tài liệu để bắt đầu.');
     if (!store.data.keys.length) throw new Error('Thêm API key trong Cài đặt trước.');
     const allocation = allocateChunks(
-      splitSources(
-        document.units.map((u) => ({
-          ...u,
-          text: [u.text, u.frame?.caption].filter(Boolean).join('\n'),
-        })),
-      ),
+      splitSources(aiSources(document, value.options.mode)),
       value.options.count,
     );
     store.data.job = {

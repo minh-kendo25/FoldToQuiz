@@ -1,3 +1,4 @@
+import { createCanvas, loadImage } from '@napi-rs/canvas';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
@@ -81,9 +82,37 @@ export class LocalOCR {
         ),
       );
       const ordered = readingOrder(lines);
+      const emphasis: import('../shared/model.js').Emphasis[] = [];
+      const raster = await loadImage(image);
+      if (raster.width * raster.height <= 20_000_000) {
+        const c = createCanvas(raster.width, raster.height),
+          ctx = c.getContext('2d');
+        ctx.drawImage(raster, 0, 0);
+        for (const line of lines) {
+          const x = Math.max(0, Math.floor(line.x)),
+            y = Math.max(0, Math.floor(line.y)),
+            w = Math.min(c.width - x, Math.ceil(line.width)),
+            h = Math.min(c.height - y, Math.ceil(line.height));
+          if (w <= 0 || h <= 0) continue;
+          const pixels = ctx.getImageData(x, y, w, h).data;
+          let ink = 0,
+            red = 0;
+          for (let i = 0; i < pixels.length; i += 8) {
+            const r = pixels[i],
+              g = pixels[i + 1],
+              b = pixels[i + 2];
+            if (Math.min(r, g, b) < 180) {
+              ink++;
+              if (r > 120 && r > g * 1.5 && r > b * 1.5) red++;
+            }
+          }
+          if (red > 8 && red > ink * 0.45) emphasis.push({ text: line.text, kind: 'red' });
+        }
+      }
       return {
         text: ordered.length ? layoutText(ordered) : data.text.trim(),
         confidence: data.confidence,
+        emphasis,
         lines: ordered,
       };
     } finally {
