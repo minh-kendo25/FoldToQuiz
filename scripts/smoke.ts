@@ -52,7 +52,7 @@ try {
   await page.screenshot({ path: path.join(screenshots, '01-library-empty.png'), fullPage: true });
   await page.getByRole('button', { name: 'Thử bộ đề mẫu' }).click();
   await expect(page.getByRole('heading', { name: 'Khởi động cùng Note2Quiz' })).toBeVisible();
-  await page.getByRole('button', { name: /Luyện tập Biết đúng/ }).click();
+  await page.getByRole('button', { name: 'Bắt đầu luyện tập', exact: true }).click();
   await expect(page.locator('.answer-option')).toHaveCount(4);
   let current = await state();
   let deck = current.decks[0];
@@ -83,7 +83,7 @@ try {
   await page.getByRole('button', { name: 'Xem kết quả', exact: true }).click();
   await page.getByRole('button', { name: 'Xem kết quả', exact: true }).last().click();
   await page.getByRole('button', { name: 'Về bộ đề', exact: true }).first().click();
-  await page.getByRole('button', { name: /Thi thử Làm hết/ }).click();
+  await page.getByRole('button', { name: 'Bắt đầu thi thử', exact: true }).click();
   current = await state();
   deck = current.decks[0];
   question = deck.questions.find((q) => q.id === deck.session!.questionIds[0])!;
@@ -218,9 +218,11 @@ try {
   await writeFile(pdfPath, await pdf.save());
   await chooseFile(pdfPath);
   await page.getByRole('button', { name: /^Chọn tài liệu(?: khác)?$/ }).click();
+  await page.getByRole('button', { name: 'Xem kết quả offline', exact: true }).click();
   await expect(page.locator('.drop-zone')).toContainText('lesson.pdf');
   await chooseFile(file);
   await page.getByRole('button', { name: 'Chọn tài liệu khác', exact: true }).click();
+  await page.getByRole('button', { name: 'Xem kết quả offline', exact: true }).click();
   await expect(page.locator('.drop-zone')).toContainText('lesson.txt');
   await expect(page.getByRole('heading', { name: 'Chưa nhận được câu hỏi' })).toBeVisible();
   await page.getByRole('button', { name: 'Sửa chữ OCR', exact: true }).click();
@@ -240,6 +242,7 @@ try {
   );
   await chooseFile(file);
   await page.getByRole('button', { name: 'Chọn tài liệu khác', exact: true }).click();
+  await page.getByRole('button', { name: 'Xem kết quả offline', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Chưa nhận được câu hỏi' })).toBeVisible();
   await page.screenshot({
     path: path.join(screenshots, 'import-unrecognized.png'),
@@ -248,6 +251,7 @@ try {
   await page.locator('#document-text > summary').click();
   await expect(page.locator('#document-text')).toHaveAttribute('open', '');
   await page.getByRole('button', { name: 'Thử nhận dạng bằng AI', exact: true }).click();
+  await page.getByRole('button', { name: 'Chỉnh thiết lập', exact: true }).click();
   await expect(page.getByRole('combobox', { name: 'Cách tạo bộ đề', exact: true })).toHaveValue(
     'ai',
   );
@@ -260,6 +264,7 @@ try {
   await page.getByRole('spinbutton', { name: 'Số câu hỏi' }).fill('4');
   await page.screenshot({ path: path.join(screenshots, '05-create.png'), fullPage: true });
   await page.getByRole('button', { name: 'Tạo câu hỏi', exact: true }).click();
+  await page.getByRole('button', { name: 'Xác nhận dùng Gemini', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Xem bộ đề', exact: true })).toBeVisible({
     timeout: 15000,
   });
@@ -297,9 +302,10 @@ try {
   });
   await chooseFile(file);
   await page.getByRole('button', { name: 'Tạo bộ đề mới', exact: true }).click();
-  await page.getByRole('button', { name: 'Chọn tài liệu khác', exact: true }).click();
   await page.getByRole('combobox', { name: 'Cách tạo bộ đề', exact: true }).selectOption('ai');
+  await page.getByRole('button', { name: 'Chọn tài liệu khác', exact: true }).click();
   await page.getByRole('button', { name: 'Tạo câu hỏi', exact: true }).click();
+  await page.getByRole('button', { name: 'Xác nhận dùng Gemini', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Phiên tạo đề đã tạm dừng' })).toBeVisible({
     timeout: 15000,
   });

@@ -6,11 +6,11 @@ Tiếng Việt · [English](README.en.md)
 
 Ứng dụng Windows mã nguồn mở giúp chuyển đề có sẵn trong PDF, Word và PowerPoint thành bộ câu hỏi trắc nghiệm **offline, không cần key**. Có thể dùng thêm Gemini với **API key của chính bạn** để tạo câu hỏi mới từ lý thuyết. Luyện tập, thi thử và ôn lại câu sai ngay trên máy.
 
-> Phiên bản 0.7.1 có bộ cài tiếng Việt với màn hình chào, giấy phép MIT, thông tin dữ liệu, chọn thư mục và shortcut. Giữ các cải tiến nhận đề offline và gom lượt gọi Gemini của 0.7.0.
+> Phiên bản 0.7.2 có nút bắt đầu rõ ràng cho từng chế độ ôn, hộp xác nhận trước khi gửi tài liệu đến Gemini và hiệu ứng dải sáng khi AI tạo đề.
 
 ## Tải ứng dụng Windows
 
-[![Tải Note2Quiz cho Windows](docs/download-setup.svg)](https://github.com/minh-kendo25/Note2Quiz/releases/latest/download/Note2Quiz-0.7.1-x64-setup.exe)
+[![Tải Note2Quiz cho Windows](docs/download-setup.svg)](https://github.com/minh-kendo25/Note2Quiz/releases/latest/download/Note2Quiz-0.7.2-x64-setup.exe)
 
 **Windows 10/11 64-bit.** Tải về, mở file `.exe` và làm theo hướng dẫn cài đặt. Không cần cài Node.js.
 
@@ -20,7 +20,7 @@ Trước khi nâng cấp, hãy lưu bài đang làm và đóng cửa sổ Note2Q
 
 [Xem các bản phát hành và mã SHA-256](https://github.com/minh-kendo25/Note2Quiz/releases). Nếu repo đang private, bạn cần đăng nhập GitHub bằng tài khoản có quyền truy cập để tải.
 
-**Không cần key:** mở **Tạo bộ đề** → thêm tài liệu → app tự nhận câu hỏi có sẵn → kiểm tra/chọn đáp án → lưu. Nếu chỉ nhận một phần hoặc chưa tách được câu hỏi, app báo rõ và có nút **Thử nhận dạng bằng AI**. Chọn nút này mở thiết lập; chỉ gửi văn bản đến Google khi bạn bấm **Tạo câu hỏi**. Nhập bộ đề, làm bài và đề mẫu cũng không cần key.
+**Không cần key**. Mở **Tạo bộ đề** → thêm tài liệu → kiểm tra câu hỏi và đáp án đã nhận → lưu. Nếu đọc thiếu, bạn có thể sửa kết quả hoặc chọn **Thử nhận dạng bằng AI**. Khi đã có key, app có thể hiện hộp xác nhận ngay sau khi quét. Gemini chỉ nhận nội dung khi bạn bấm **Xác nhận dùng Gemini**. Nhập bộ đề, làm bài và đề mẫu cũng không cần key.
 
 **Dùng AI:** vào **Cài đặt AI** thêm key, sau đó chọn **Dùng Gemini** khi tạo đề. AI có thể tạo câu hỏi mới từ lý thuyết. Phần Gemini được kiểm thử tự động bằng phản hồi giả lập; chưa xác minh bằng API key thật. Các file exe chưa ký số.
 
@@ -86,7 +86,7 @@ Nếu Electron chưa tải runtime sau `npm ci`, chạy `npx install-electron --
 2. Mở **Cài đặt AI**, bấm **Dán danh sách** hoặc Ctrl+V. Nhận `[key1,key2,…]`, mảng JSON, dấu phẩy, chấm phẩy và xuống dòng; hỗ trợ `AQ.` và `AIza`. Hiển thị số key nhận diện, key trùng và tổng đã lưu (tối đa 50). Key sai định dạng được báo theo vị trí, không in nội dung key. Nếu các key cùng Google Cloud project, đặt cùng tên **Nhóm project**.
 3. Bấm **Kiểm tra** để kiểm tra kết nối và lấy danh sách model hỗ trợ `generateContent`.
 4. Chọn model có quyền sử dụng trong project, bấm **Lưu model**. Giá trị mặc định là alias `gemini-flash-latest`; quyền truy cập/free tier cần kiểm tra trong tài khoản của bạn.
-5. Mở **Tạo bộ đề**, nhập tài liệu rồi tạo câu hỏi.
+5. Mở **Tạo bộ đề**, nhập tài liệu và chọn **Tạo câu hỏi**. Kiểm tra tên file và số lượt dự kiến rồi bấm **Xác nhận dùng Gemini**.
 
 **Google tính quota theo project, không phải từng key.** Thêm key của cùng project không tăng hạn mức. Ứng dụng không tạo key/project hay bảo đảm sử dụng miễn phí không giới hạn. Khi nhận 429, nhóm project được tạm nghỉ; nếu không còn cấu hình dùng được, công việc được lưu và tạm dừng. Giới hạn ngày chờ đến kỳ reset theo giờ Pacific của Google; lỗi tạm thời có số lần retry giới hạn. Tên nhóm do người dùng nhập: ứng dụng không thể suy ra project từ chuỗi API key.
 
@@ -96,7 +96,7 @@ Nếu Electron chưa tải runtime sau `npm ci`, chạy `npx install-electron --
 
 - Bộ đề, tiến độ, ảnh nguồn trong `media/`, văn bản của phiên tạo đề và key mã hóa nằm trong thư mục dữ liệu ứng dụng của Electron (`app.getPath('userData')`; trên Windows thường trong `%APPDATA%/Note2Quiz` hoặc `%APPDATA%/note2quiz`). Ảnh không còn được đề/phiên tạo đề sử dụng được dọn ở lần mở tiếp theo. Khi chuyển từ thư viện v1, app giữ `library.v1.backup.json`.
 - API key được mã hóa bằng Electron safeStorage / Windows DPAPI. Không lưu key dạng văn bản, không gửi key về renderer sau khi lưu. Các chương trình chạy dưới cùng tài khoản Windows vẫn có thể tiếp cận dữ liệu theo mô hình bảo vệ của Windows.
-- Khi chọn Gemini, **văn bản tài liệu được gửi trực tiếp đến Google**. OCR và chuyển đề offline không gửi ảnh/văn bản lên Google. Không có máy chủ trung gian của Note2Quiz. Chính sách xử lý dữ liệu và giá áp dụng theo dịch vụ Google đang dùng.
+- Sau khi bạn xác nhận dùng Gemini, **văn bản và ảnh nguồn cần xử lý được gửi trực tiếp đến Google**. OCR và chuyển đề offline chạy trên máy. Chính sách xử lý dữ liệu và giá áp dụng theo dịch vụ Google đang dùng.
 - Làm bài, chấm điểm và lưu tiến độ với bộ đề đã tạo không cần mạng.
 - Bộ đề xuất có câu hỏi, lời giải và trích đoạn tài liệu. Chỉ chia sẻ nội dung bạn có quyền chia sẻ.
 

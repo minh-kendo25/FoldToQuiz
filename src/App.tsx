@@ -1,5 +1,6 @@
 import { aiSources, splitSources, allocateChunks } from '../shared/request-plan';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useEffectEvent, useMemo, useRef, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import {
   ArrowLeft,
   ArrowRight,
@@ -24,6 +25,7 @@ import {
   Search,
   Settings2,
   ShieldCheck,
+  Sparkles,
   Trash2,
   Upload,
   X,
@@ -45,6 +47,7 @@ import type {
 import { QuestionEditor } from './QuestionEditor';
 import { Button } from './ui';
 import { OfflineReview } from './OfflineReview';
+import { AiActivity } from './AiActivity';
 import { AssetContext, SourceImages, QuestionImage } from './SourceMedia';
 import { correctAnswers, isCorrect, multiple, selection, type Selection } from '../shared/answers';
 import { MAX_KEY_INPUT, MAX_KEYS, parseApiKeys } from '../shared/api-keys';
@@ -71,18 +74,21 @@ function Modal({
   title,
   children,
   onClose,
+  className = '',
 }: {
   title: string;
   children: ReactNode;
   onClose: () => void;
+  className?: string;
 }) {
   const ref = useRef<HTMLDivElement>(null);
+  const dismiss = useEffectEvent(onClose);
   useEffect(() => {
     const before = document.activeElement as HTMLElement;
     const root = ref.current;
     root?.focus();
     const handler = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onClose();
+      if (event.key === 'Escape') dismiss();
       if (event.key === 'Tab' && root) {
         const elements = Array.from(
           root.querySelectorAll<HTMLElement>(
@@ -108,8 +114,8 @@ function Modal({
       document.removeEventListener('keydown', handler);
       before?.focus();
     };
-  }, [onClose]);
-  return (
+  }, []);
+  return createPortal(
     <div
       className="modal-backdrop"
       onMouseDown={(e) => {
@@ -117,7 +123,7 @@ function Modal({
       }}
     >
       <div
-        className="modal"
+        className={`modal ${className}`}
         role="dialog"
         aria-modal="true"
         aria-label={title}
@@ -132,7 +138,8 @@ function Modal({
         </div>
         {children}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 export default function App() {
@@ -497,6 +504,7 @@ export default function App() {
             {state && (
               <div hidden={view !== 'create'}>
                 <CreateView
+                  active={view === 'create'}
                   state={state}
                   document={document}
                   setDocument={setDocument}
@@ -623,6 +631,7 @@ type Task = <T>(label: string, fn: () => Promise<T>) => Promise<T | undefined>;
 type Common = { state: AppState; setState: (s: AppState) => void; busy: string; task: Task };
 
 function CreateView({
+  active,
   state,
   setState,
   document,
@@ -632,6 +641,7 @@ function CreateView({
   openDeck,
   settings,
 }: Common & {
+  active: boolean;
   document: DocumentData | null;
   setDocument: (d: DocumentData | null) => void;
   openDeck: (id: string) => void;
@@ -645,21 +655,78 @@ function CreateView({
   const [method, setMethod] = useState<'offline' | 'ai'>('offline');
   const [draft, setDraft] = useState<OfflineImport | null>(null);
   const [sourceEdit, setSourceEdit] = useState<{ index: number; text: string } | null>(null);
+  const [aiConfirmation, setAiConfirmation] = useState<{
+    documentId: string;
+    options: GenerationOptions;
+    fallback: boolean;
+  } | null>(null);
+  const promptedDocument = useRef<string | null>(null);
   const aiSettingsRef = useRef<HTMLDivElement>(null);
-  const requestPlan =
-    document && Number.isInteger(count) && count >= 4 && count <= 100
-      ? allocateChunks(splitSources(aiSources(document, mode)), count)
-      : null;
+  const jobRef = useRef<HTMLElement>(null);
+  const plannedCount = aiConfirmation?.options.count ?? count;
+  const plannedMode = aiConfirmation?.options.mode ?? mode;
+  const requestPlan = useMemo(
+    () =>
+      document && Number.isInteger(plannedCount) && plannedCount >= 4 && plannedCount <= 100
+        ? allocateChunks(splitSources(aiSources(document, plannedMode)), plannedCount)
+        : null,
+    [document, plannedMode, plannedCount],
+  );
   const job = state.job;
-  async function loaded(d: DocumentData | null) {
-    if (d) {
-      setDocument(d);
-      setDraft(null);
-      setTitle(d.fileName.replace(/\.[^.]+$/, ''));
-      if (method === 'offline') setDraft(await api.extractOffline(d.id));
+  const pending = job && job.status !== 'done';
+  useEffect(() => {
+    if (active && pending) jobRef.current?.scrollIntoView({ block: 'start' });
+  }, [active, pending, job?.id]);
+
+  function reviewWithAI(
+    d: DocumentData,
+    result: OfflineImport,
+    deckTitle: string,
+    automatic = false,
+  ) {
+    const options: GenerationOptions = {
+      title: (deckTitle.trim() || d.fileName.replace(/\.[^.]+$/, '')).slice(0, 160),
+      count: Math.min(100, Math.max(4, result.report.expected ?? result.report.detected ?? 20)),
+      difficulty: 'mixed',
+      mode: 'extract',
+    };
+    if (state.keys.length) {
+      if (automatic && promptedDocument.current === d.id) return;
+      promptedDocument.current = d.id;
+      setAiConfirmation({ documentId: d.id, options, fallback: true });
+    } else if (!automatic) {
+      configureAI(options);
+      settings();
     }
   }
-  const pending = job && job.status !== 'done';
+  function configureAI(options: GenerationOptions, focusSettings = true) {
+    setMode(options.mode);
+    setCount(options.count);
+    setDifficulty(options.difficulty);
+    setMethod('ai');
+    requestAnimationFrame(() => {
+      if (focusSettings) {
+        aiSettingsRef.current?.scrollIntoView({ block: 'center' });
+        aiSettingsRef.current?.focus({ preventScroll: true });
+      }
+    });
+  }
+  async function readOffline(d: DocumentData, deckTitle: string) {
+    const result = await api.extractOffline(d.id);
+    setDraft(result);
+    if (!result.questions.length || (result.report.expected ?? 0) > result.questions.length)
+      reviewWithAI(d, result, deckTitle, true);
+  }
+  async function loaded(d: DocumentData | null) {
+    if (d) {
+      const deckTitle = d.fileName.replace(/\.[^.]+$/, '').slice(0, 160);
+      setDocument(d);
+      setDraft(null);
+      setAiConfirmation(null);
+      setTitle(deckTitle);
+      if (method === 'offline') await readOffline(d, deckTitle);
+    }
+  }
   const editSource = () => {
     if (document) setSourceEdit({ index: 0, text: document.units[0]?.text ?? '' });
   };
@@ -678,7 +745,68 @@ function CreateView({
           <span>3</span>Bắt đầu ôn
         </li>
       </ol>
-      {sourceEdit && document && (
+      {active && aiConfirmation && document?.id === aiConfirmation.documentId && !pending && (
+        <Modal
+          title="Dùng Gemini để tạo bộ đề?"
+          className="ai-confirm"
+          onClose={() => setAiConfirmation(null)}
+        >
+          <p>
+            {aiConfirmation.fallback
+              ? 'Kết quả đọc trên máy còn thiếu. Gemini có thể thử nhận dạng câu hỏi từ tài liệu gốc.'
+              : 'Gemini sẽ xử lý tài liệu để tạo bộ đề theo thiết lập của bạn.'}
+          </p>
+          <div className="ai-confirm-file">
+            <FileText size={20} aria-hidden="true" />
+            <div>
+              <strong>{document.fileName}</strong>
+              <span>
+                Dự kiến {requestPlan?.chunks.length ?? 0} lượt gọi · tối đa{' '}
+                {aiConfirmation.options.count} câu
+              </span>
+            </div>
+          </div>
+          <p className="ai-consent">
+            <ShieldCheck size={17} aria-hidden="true" />
+            Khi xác nhận, văn bản và ảnh nguồn cần xử lý (nếu có) sẽ được gửi đến Google bằng API
+            key đã lưu. Số lượt có thể tăng nếu cần thử lại.
+          </p>
+          <div className="modal-actions ai-confirm-actions">
+            {aiConfirmation.fallback && (
+              <Button
+                variant="ghost"
+                onClick={() => {
+                  configureAI(aiConfirmation.options);
+                  setAiConfirmation(null);
+                }}
+              >
+                Chỉnh thiết lập
+              </Button>
+            )}
+            <Button variant="secondary" onClick={() => setAiConfirmation(null)}>
+              {aiConfirmation.fallback ? 'Xem kết quả offline' : 'Hủy'}
+            </Button>
+            <Button
+              className="ai-action"
+              disabled={!!busy || !state.keys.length || !requestPlan?.chunks.length}
+              onClick={() => {
+                configureAI(aiConfirmation.options, false);
+                setAiConfirmation(null);
+                void task('Đang bắt đầu…', async () => {
+                  await api.generate({
+                    documentId: aiConfirmation.documentId,
+                    options: aiConfirmation.options,
+                  });
+                  setState(await api.state());
+                });
+              }}
+            >
+              <Sparkles size={16} /> Xác nhận dùng Gemini
+            </Button>
+          </div>
+        </Modal>
+      )}
+      {active && sourceEdit && document && (
         <Modal title="Sửa văn bản đã đọc" onClose={() => setSourceEdit(null)}>
           <p>
             Đối chiếu tài liệu gốc và sửa chữ OCR hoặc nhãn câu hỏi bị đọc sai. Thay đổi chỉ áp dụng
@@ -719,9 +847,9 @@ function CreateView({
                 task('Đang đọc lại bản đã sửa…', async () => {
                   const updated = await api.editSource({ documentId: document.id, ...sourceEdit });
                   setDocument(updated);
-                  setDraft(await api.extractOffline(updated.id));
                   setSourceEdit(null);
                   setMethod('offline');
+                  await readOffline(updated, title);
                 })
               }
             >
@@ -743,16 +871,25 @@ function CreateView({
         </div>
       )}
       {pending ? (
-        <section className="panel job-panel">
+        <section ref={jobRef} className="panel job-panel">
+          {job.status === 'running' && <AiActivity />}
           <div className="section-heading">
-            <h2>{job.status === 'running' ? 'Đang tạo câu hỏi' : 'Phiên tạo đề đã tạm dừng'}</h2>
+            <h2>
+              {job.status === 'running' ? 'Gemini đang tạo câu hỏi' : 'Phiên tạo đề đã tạm dừng'}
+            </h2>
             <span className="pill">
               {job.next}/{job.chunks.length} phần
             </span>
           </div>
           <h3>{job.options.title}</h3>
           <p>{job.document.fileName}</p>
-          <div className="progress-track large">
+          <div
+            className="progress-track large"
+            role="progressbar"
+            aria-label="Tiến độ tạo đề"
+            aria-valuenow={job.next}
+            aria-valuemax={job.chunks.length}
+          >
             <div style={{ width: `${(job.next / job.chunks.length) * 100}%` }} />
           </div>
           <p className="job-message" role="status">
@@ -933,9 +1070,7 @@ function CreateView({
                     const next = e.target.value as typeof method;
                     setMethod(next);
                     if (next === 'offline' && document && !draft)
-                      void task('Đang đọc câu hỏi…', async () =>
-                        setDraft(await api.extractOffline(document.id)),
-                      );
+                      void task('Đang đọc câu hỏi…', () => readOffline(document, title));
                   }}
                 >
                   <option value="offline">Nhập đề có sẵn · Không cần key</option>
@@ -987,8 +1122,7 @@ function CreateView({
                 {requestPlan
                   ? `Dự kiến ${requestPlan.chunks.length} lượt gọi tạo nội dung, gom theo dung lượng, không theo từng trang. Lượt thử lại có thể làm tăng tổng. `
                   : ''}{' '}
-                Văn bản và ảnh nguồn (nếu có) chỉ gửi đến Google khi bấm Tạo câu hỏi; dùng key của
-                bạn.
+                Bạn sẽ xác nhận trước khi gửi văn bản và ảnh nguồn (nếu có) đến Google.
               </p>
             </div>
           )}
@@ -1003,9 +1137,7 @@ function CreateView({
                   <Button
                     disabled={!!busy || !document || !title.trim()}
                     onClick={() =>
-                      task('Đang chuyển đề có sẵn…', async () =>
-                        setDraft(await api.extractOffline(document!.id)),
-                      )
+                      task('Đang chuyển đề có sẵn…', () => readOffline(document, title))
                     }
                   >
                     Đọc câu hỏi có sẵn <ArrowRight size={17} />
@@ -1019,27 +1151,7 @@ function CreateView({
                   setDraft={setDraft}
                   busy={busy}
                   onEditSource={editSource}
-                  onUseAI={() => {
-                    setMode('extract');
-                    setCount(
-                      Math.min(
-                        100,
-                        Math.max(4, draft.report.expected ?? draft.report.detected ?? 20),
-                      ),
-                    );
-                    setMethod('ai');
-                    if (!state.keys.length) {
-                      settings();
-                      return;
-                    }
-                    requestAnimationFrame(() => {
-                      aiSettingsRef.current?.scrollIntoView({
-                        behavior: 'smooth',
-                        block: 'center',
-                      });
-                      aiSettingsRef.current?.focus({ preventScroll: true });
-                    });
-                  }}
+                  onUseAI={() => document && reviewWithAI(document, draft, title)}
                   onSave={(questions) =>
                     task('Đang lưu bộ đề…', async () => {
                       const result = await api.saveOffline({
@@ -1078,25 +1190,26 @@ function CreateView({
                 {state.keys.length} key đã lưu · {state.settings.model}
               </span>
               <Button
+                className="ai-action"
                 disabled={
                   !!busy ||
                   !document ||
                   !title.trim() ||
                   !Number.isInteger(count) ||
                   count < 4 ||
-                  count > 100
+                  count > 100 ||
+                  !requestPlan?.chunks.length
                 }
                 onClick={() =>
-                  task('Đang bắt đầu…', async () => {
-                    await api.generate({
-                      documentId: document!.id,
-                      options: { title, count, difficulty, mode },
-                    });
-                    setState(await api.state());
+                  document &&
+                  setAiConfirmation({
+                    documentId: document.id,
+                    options: { title: title.trim(), count, difficulty, mode },
+                    fallback: false,
                   })
                 }
               >
-                Tạo câu hỏi <ArrowRight size={17} />
+                <Sparkles size={17} /> Tạo câu hỏi <ArrowRight size={17} />
               </Button>
             </div>
           )}
@@ -1405,41 +1518,56 @@ function DeckView({
           </Button>
         </div>
       )}
-      <div className="study-modes">
-        <button onClick={() => begin('practice')} disabled={!!busy}>
-          <span className="mode-icon">
-            <BookOpen size={25} />
-          </span>
-          <h3>Luyện tập</h3>
-          <p>Biết đúng, sai ngay sau mỗi câu.</p>
-          <span>
-            Bắt đầu học <ArrowRight size={16} />
-          </span>
-        </button>
-        <button onClick={() => begin('exam')} disabled={!!busy}>
-          <span className="mode-icon blue">
-            <GraduationCap size={25} />
-          </span>
-          <h3>Thi thử</h3>
-          <p>Làm hết bài rồi xem kết quả.</p>
-          <span>
-            Bắt đầu làm bài <ArrowRight size={16} />
-          </span>
-        </button>
-        <button onClick={() => begin('wrong')} disabled={!!busy || !wrong}>
-          <span className="mode-icon amber">
-            <RotateCcw size={25} />
-          </span>
-          <h3>
-            Ôn câu sai <span className="count-label">{wrong}</span>
-          </h3>
-          <p>Tập trung vào phần cần ôn lại.</p>
-          <span>
-            {wrong ? 'Ôn lại ngay' : 'Chưa có câu trả lời sai'}{' '}
-            {wrong > 0 && <ArrowRight size={16} />}
-          </span>
-        </button>
-      </div>
+      <section aria-labelledby="study-modes-title" className="study-mode-section">
+        <h2 id="study-modes-title">Chọn cách ôn tập</h2>
+        <div className="study-modes">
+          <article className="study-mode practice-mode">
+            <span className="mode-icon">
+              <BookOpen size={25} />
+            </span>
+            <h3>Luyện tập</h3>
+            <p>Biết đúng, sai ngay sau mỗi câu.</p>
+            <Button
+              onClick={() => begin('practice')}
+              disabled={!!busy}
+              aria-label="Bắt đầu luyện tập"
+            >
+              Bắt đầu luyện tập <ArrowRight size={16} />
+            </Button>
+          </article>
+          <article className="study-mode">
+            <span className="mode-icon">
+              <GraduationCap size={25} />
+            </span>
+            <h3>Thi thử</h3>
+            <p>Làm hết bài rồi xem kết quả.</p>
+            <Button
+              variant="secondary"
+              onClick={() => begin('exam')}
+              disabled={!!busy}
+              aria-label="Bắt đầu thi thử"
+            >
+              Bắt đầu thi thử <ArrowRight size={16} />
+            </Button>
+          </article>
+          <article className="study-mode">
+            <span className="mode-icon amber">
+              <RotateCcw size={25} />
+            </span>
+            <h3>
+              Ôn câu sai <span className="count-label">{wrong}</span>
+            </h3>
+            <p>
+              {wrong
+                ? 'Làm lại các câu bạn từng trả lời sai.'
+                : 'Có thể ôn lại sau khi trả lời sai.'}
+            </p>
+            <Button variant="secondary" onClick={() => begin('wrong')} disabled={!!busy || !wrong}>
+              Ôn câu sai <ArrowRight size={16} />
+            </Button>
+          </article>
+        </div>
+      </section>
       {deck.questions.some((q) => q.needsReview) && (
         <div className="notice warning">
           <ShieldCheck size={19} />

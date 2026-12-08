@@ -8,11 +8,11 @@ An open-source Windows desktop app that turns existing exams into interactive qu
 
 ## Download for Windows
 
-**[Download Note2Quiz for Windows](https://github.com/minh-kendo25/Note2Quiz/releases/latest/download/Note2Quiz-0.7.1-x64-setup.exe)**
+**[Download Note2Quiz for Windows](https://github.com/minh-kendo25/Note2Quiz/releases/latest/download/Note2Quiz-0.7.2-x64-setup.exe)**
 
 Windows 10/11 x64. Download the `.exe`, open it and follow the setup wizard. No Node.js installation is needed. See [all releases and SHA-256 checksums](https://github.com/minh-kendo25/Note2Quiz/releases). Private repository downloads require signing in with an account that has access.
 
-Version 0.7.1 adds a branded Vietnamese setup wizard with a welcome page, explicit MIT acceptance and data notice, installation scope/directory, shortcut options and a completion page. It retains the offline import and Gemini batching improvements from 0.7.0. Standard uninstall preserves local study data. The installer and app remain unsigned; publisher metadata does not replace code signing.
+Version 0.7.2 makes study actions easier to spot and adds a confirmation dialog before sending a document to Gemini. While Gemini is working, light streams converge above the generation progress. Standard uninstall preserves local study data.
 
 Open the app → **Cài đặt AI** → add your API key → **Tạo bộ đề**. A sample quiz is included to try the UI without a key. This first build is unsigned; Gemini integration has been tested with mocked responses, not a live API key.
 
@@ -79,7 +79,7 @@ See Google's [rate limits](https://ai.google.dev/gemini-api/docs/rate-limits). F
 
 ## Privacy
 
-- Document text is sent **directly to Google** when generating questions, with no Note2Quiz server in between. Google's service terms and data policies apply.
+- Once you confirm generation, the app sends the text and source images it needs **directly to Google**. Google's service terms and data policies apply.
 - API keys are encrypted using Electron safeStorage and Windows DPAPI. Stored secrets are not returned to the renderer or included in exported quizzes.
 - Quizzes, results, source images in `media/`, text for generation jobs, and encrypted keys are stored in Electron's application data directory. Set `NOTE2QUIZ_DATA_DIR` for an alternate directory. Unreferenced images are cleaned up at the next launch. A migrated v1 library is retained as `library.v1.backup.json`.
 - Studying a saved quiz works offline.

@@ -8,6 +8,7 @@ import {
   FileText,
   Image,
   Search,
+  Sparkles,
   Trash2,
   AlertCircle,
 } from 'lucide-react';
@@ -121,8 +122,13 @@ export function OfflineReview({
             missing.length > 0 ||
             draft.report.skipped.length > 0 ||
             frames.length > 0) && (
-            <Button variant="ghost" disabled={!!busy} onClick={onUseAI}>
-              Thử nhận dạng bằng AI
+            <Button
+              variant="secondary"
+              className="ai-suggestion"
+              disabled={!!busy}
+              onClick={onUseAI}
+            >
+              <Sparkles size={16} /> Thử nhận dạng bằng AI
             </Button>
           )}
         </div>

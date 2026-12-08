@@ -128,7 +128,7 @@ try {
   await page.getByRole('button', { name: 'Lưu bộ đề' }).click();
   await expect(page.getByRole('heading', { name: 'image-multi', exact: true })).toBeVisible();
   assert.equal((await state()).keys.length, 0);
-  await start(/Luyện tập Biết đúng/);
+  await start(/^Bắt đầu luyện tập$/);
   await page.locator('.answer-option').nth(0).click();
   await expect(page.locator('.answer-feedback')).toHaveCount(0);
   assert.deepEqual(Object.values((await state()).decks[0].session!.drafts!), [[0]]);
@@ -147,7 +147,7 @@ try {
   await page.getByRole('button', { name: 'Kết thúc', exact: true }).click();
   await page.getByRole('button', { name: 'Xem kết quả', exact: true }).last().click();
   await page.getByRole('button', { name: 'Về bộ đề', exact: true }).first().click();
-  await start(/Thi thử Làm hết/);
+  await start(/^Bắt đầu thi thử$/);
   await page.locator('.answer-option').nth(0).click();
   await page.getByRole('button', { name: 'Ghi nhận đáp án', exact: true }).click();
   await expect(page.locator('.answer-feedback')).toHaveCount(0);
@@ -190,7 +190,7 @@ try {
   await page.getByRole('button', { name: 'Nhập bộ đề', exact: true }).click();
   await expect(page.locator('.deck-card')).toHaveCount(1);
   await page.getByRole('button', { name: 'image-multi', exact: true }).click();
-  await start(/Luyện tập Biết đúng/);
+  await start(/^Bắt đầu luyện tập$/);
   await page.getByRole('button', { name: 'Xem ảnh câu hỏi gốc', exact: true }).click();
   await expect(page.locator('.question-image img')).toBeVisible();
   assert.ok(
