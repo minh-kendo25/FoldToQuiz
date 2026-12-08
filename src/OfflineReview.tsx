@@ -117,7 +117,10 @@ export function OfflineReview({
             <FileText size={16} />
             Sửa chữ OCR
           </Button>
-          {(!draft.questions.length || missing.length > 0 || draft.report.skipped.length > 0) && (
+          {(!draft.questions.length ||
+            missing.length > 0 ||
+            draft.report.skipped.length > 0 ||
+            frames.length > 0) && (
             <Button variant="ghost" disabled={!!busy} onClick={onUseAI}>
               Thử nhận dạng bằng AI
             </Button>

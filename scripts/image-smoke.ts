@@ -98,6 +98,13 @@ try {
   await expect(
     page.getByRole('checkbox', { name: 'Đáp án đúng câu 1 C', exact: true }),
   ).toBeChecked();
+  await page.getByRole('button', { name: 'Thử nhận dạng bằng AI', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Cài đặt AI', exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Tạo bộ đề mới', exact: true }).click();
+  await page.getByRole('combobox', { name: 'Cách tạo bộ đề', exact: true }).selectOption('offline');
+  await expect(
+    page.getByRole('checkbox', { name: 'Đáp án đúng câu 1 C', exact: true }),
+  ).toBeChecked();
   const image = page.locator('.review-original img').first();
   await expect(image).toBeVisible();
   assert.ok(await image.evaluate((img: HTMLImageElement) => img.naturalWidth > 0));
