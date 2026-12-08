@@ -37,8 +37,14 @@ function Install-Note2Quiz {
   }
   if (-not (Test-Path -LiteralPath (Join-Path $installTarget 'Note2Quiz.exe')) -or
       -not (Test-Path -LiteralPath (Join-Path $installTarget 'resources/app.asar')) -or
-      (Get-Item -LiteralPath (Join-Path $installTarget 'Note2Quiz.exe')).VersionInfo.ProductVersion -ne $version) {
+      -not (Test-Path -LiteralPath (Join-Path $installTarget 'LICENSE.Note2Quiz.txt'))) {
     throw 'Installed application/version missing.'
+  }
+  # Electron's Windows ProductVersion includes the zero build revision (x.y.z.0).
+  # FileVersion and the NSIS registration use the package version (x.y.z).
+  $executableInfo = (Get-Item -LiteralPath (Join-Path $installTarget 'Note2Quiz.exe')).VersionInfo
+  if ([version]$executableInfo.ProductVersion -ne [version]"$version.0" -or $executableInfo.FileVersion -ne $version) {
+    throw "Installed executable version mismatch: $($executableInfo.ProductVersion) / $($executableInfo.FileVersion)"
   }
   if ((Test-Path -LiteralPath $desktopLink) -or -not (Test-Path -LiteralPath $menuLink)) {
     throw 'Silent install did not respect shortcut options.'
