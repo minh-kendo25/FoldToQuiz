@@ -13,6 +13,8 @@ Gỡ cài thông thường chỉ gỡ ứng dụng/shortcut, giữ dữ liệu �
 
 `npm run installer:assets` vẽ bitmap sidebar/header và tạo RTF giấy phép từ `LICENSE`; không cần tải asset. Bản vẽ sinh ra được lưu trong repo để cả lệnh electron-builder trực tiếp cũng dùng được. Sửa nội dung giấy phép/thông tin trong `scripts/installer-assets.mjs` rồi chạy lại lệnh này.
 
-CI chạy `scripts/installer-smoke.ps1` trên runner Windows riêng: cài vào đường dẫn có dấu cách, kiểm tra phiên bản/Publisher/shortcut, chạy bộ kiểm thử với exe đã cài, cài lại, gỡ cài và kiểm tra dữ liệu còn giữ. Script từ chối chạy ngoài GitHub Actions hoặc khi đã có bản cài/shortcut để tránh thay bản đang sử dụng. Các trang và ô đồng ý cũng cần kiểm tra trực quan trên Windows.
+Chạy **Windows checks and release** thủ công trên nhánh `main` khi cần kiểm thử bản đóng gói. Workflow chạy `scripts/installer-smoke.ps1` trên runner Windows riêng để cài vào đường dẫn có dấu cách, kiểm tra phiên bản, tác giả và shortcut, mở app đã cài, cài lại rồi gỡ để kiểm tra dữ liệu còn giữ. Có thể chạy `npm test` và `npm run test:e2e` trên máy khi sửa mã.
+
+Để phát hành, cập nhật phiên bản và ghi chú, rồi bật `draft_release` khi chạy workflow. Sau khi toàn bộ bước kiểm thử đạt, workflow đưa hai file `.exe` và `SHA256SUMS.txt` từ runner thẳng vào bản phát hành nháp. Kiểm tra nội dung bản nháp trước khi công bố. Mỗi lần chạy chỉ build một lần và dùng GitHub Releases để lưu file tải xuống.
 
 Các trường CompanyName/Publisher mô tả tác giả. Hiện không có chứng thư ký mã được cấu hình: cả app và bộ cài còn unsigned. Không tạo chứng thư tự ký hoặc tìm cách bỏ qua SmartScreen. Muốn xác minh nhà phát hành cần cấu hình dịch vụ/chứng thư ký mã được Windows tin cậy.
