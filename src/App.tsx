@@ -61,9 +61,7 @@ const date = (value: string) =>
 function Brand({ small = false }: { small?: boolean }) {
   return (
     <div className={`brand ${small ? 'small' : ''}`}>
-      <span className="brand-icon">
-        <Layers3 size={22} />
-      </span>
+      <img className="brand-icon" src={`${import.meta.env.BASE_URL}icon.png`} alt="" />
       <span>
         Note<span className="brand-two">2</span>Quiz
       </span>

@@ -140,12 +140,9 @@ summary::-webkit-details-marker {
 }
 .brand-icon {
   width: 34px;
-  height: 36px;
-  display: grid;
-  place-items: center;
-  background: var(--accent);
-  color: white;
-  border-radius: 9px;
+  height: 34px;
+  object-fit: contain;
+  flex-shrink: 0;
 }
 .brand-two {
   color: var(--accent);
@@ -2216,7 +2213,7 @@ main {
   }
   .brand-icon {
     width: 31px;
-    height: 33px;
+    height: 31px;
   }
   .nav-item {
     padding: 10px 9px;
@@ -2274,7 +2271,7 @@ main {
   }
   .brand-icon {
     width: 34px;
-    height: 36px;
+    height: 34px;
   }
   .workspace-label {
     margin: 25px 0 0;

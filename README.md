@@ -10,7 +10,7 @@ Tiếng Việt · [English](README.en.md)
 
 ## Tải ứng dụng Windows
 
-[![Tải Note2Quiz cho Windows](docs/download-setup.svg)](https://github.com/minh-kendo25/Note2Quiz/releases/latest/download/Note2Quiz-0.7.2-x64-setup.exe)
+[![Tải Note2Quiz cho Windows](docs/download-setup.svg)](https://github.com/minh-kendo25/Note2Quiz/releases/latest/download/Note2Quiz-0.7.3-x64-setup.exe)
 
 **Windows 10/11 64-bit.** Tải về, mở file `.exe` và làm theo hướng dẫn cài đặt. Không cần cài Node.js.
 

@@ -1,50 +1,23 @@
-import { createCanvas } from '@napi-rs/canvas';
+import { createCanvas, loadImage } from '@napi-rs/canvas';
 import { mkdir, writeFile } from 'node:fs/promises';
+import { fileURLToPath } from 'node:url';
+const icon = await loadImage(fileURLToPath(new URL('../public/icon.png', import.meta.url)));
 const width = 500,
   height = 230;
 const canvas = createCanvas(width, height),
   ctx = canvas.getContext('2d');
-ctx.fillStyle = '#f6faf8';
+ctx.fillStyle = '#f6f8ff';
 ctx.fillRect(0, 0, width, height);
-ctx.fillStyle = '#258375';
-ctx.beginPath();
-ctx.roundRect(32, 32, 48, 48, 12);
-ctx.fill();
-ctx.strokeStyle = 'white';
-ctx.lineWidth = 2;
-ctx.lineJoin = 'round';
-for (const points of [
-  [
-    [56, 43],
-    [71, 51],
-    [56, 59],
-    [41, 51],
-    [56, 43],
-  ],
-  [
-    [41, 58],
-    [56, 66],
-    [71, 58],
-  ],
-  [
-    [41, 65],
-    [56, 73],
-    [71, 65],
-  ],
-]) {
-  ctx.beginPath();
-  points.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
-  ctx.stroke();
-}
+ctx.drawImage(icon, 32, 32, 48, 48);
 ctx.fillStyle = '#253249';
 ctx.font = 'bold 26px Arial';
 ctx.fillText('Note2Quiz', 96, 65);
 ctx.font = 'bold 23px Arial';
 ctx.fillText('Đang mở Note2Quiz…', 32, 124);
-ctx.fillStyle = '#657d70';
+ctx.fillStyle = '#5f6d8b';
 ctx.font = '16px Arial';
 ctx.fillText('Vui lòng chờ, cửa sổ sẽ tự xuất hiện.', 32, 157);
-ctx.fillStyle = '#258375';
+ctx.fillStyle = '#4859d1';
 ctx.fillRect(32, 191, 436, 2);
 const data = ctx.getImageData(0, 0, width, height).data;
 const stride = Math.ceil((width * 3) / 4) * 4,

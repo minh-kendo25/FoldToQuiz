@@ -30,13 +30,13 @@ function bitmap(canvas) {
 }
 const sidebar = createCanvas(164, 314),
   c = sidebar.getContext('2d');
-c.fillStyle = '#16766e';
+c.fillStyle = '#253378';
 c.fillRect(0, 0, 164, 314);
-c.fillStyle = '#20877c';
+c.fillStyle = '#324499';
 c.beginPath();
 c.arc(151, 29, 108, 0, Math.PI * 2);
 c.fill();
-c.fillStyle = '#196e68';
+c.fillStyle = '#202d6a';
 c.beginPath();
 c.arc(9, 291, 89, 0, Math.PI * 2);
 c.fill();
@@ -45,10 +45,10 @@ c.fillStyle = '#ffffff';
 c.font = 'bold 21px "Segoe UI"';
 c.fillText('Note2Quiz', 18, 146);
 c.font = '12px "Segoe UI"';
-c.fillStyle = '#e2f3ef';
+c.fillStyle = '#e3eaff';
 c.fillText('Tài liệu của bạn.', 19, 173);
 c.fillText('Cách ôn tập mới.', 19, 190);
-c.fillStyle = '#add4cb';
+c.fillStyle = '#a4ecd4';
 c.fillRect(19, 246, 31, 2);
 c.font = '11px "Segoe UI"';
 c.fillText('Miễn phí · Mã nguồn mở', 19, 271);

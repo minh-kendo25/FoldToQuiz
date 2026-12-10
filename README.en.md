@@ -8,7 +8,7 @@ An open-source Windows desktop app that turns existing exams into interactive qu
 
 ## Download for Windows
 
-**[Download Note2Quiz for Windows](https://github.com/minh-kendo25/Note2Quiz/releases/latest/download/Note2Quiz-0.7.2-x64-setup.exe)**
+**[Download Note2Quiz for Windows](https://github.com/minh-kendo25/Note2Quiz/releases/latest/download/Note2Quiz-0.7.3-x64-setup.exe)**
 
 Windows 10/11 x64. Download the `.exe`, open it and follow the setup wizard. No Node.js installation is needed. See [all releases and SHA-256 checksums](https://github.com/minh-kendo25/Note2Quiz/releases). Private repository downloads require signing in with an account that has access.
 
