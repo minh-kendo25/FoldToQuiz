@@ -25,7 +25,12 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 // An explicit data directory also allows packaged desktop tests to stay isolated.
 const profile =
   process.env.NOTE2QUIZ_DATA_DIR || (!app.isPackaged && process.env.NOTE2QUIZ_TEST_PROFILE);
-if (profile) app.setPath('userData', path.resolve(profile));
+app.setName('FoldToQuiz');
+// Keep the profile used by previous versions, including its single-instance lock.
+app.setPath(
+  'userData',
+  profile ? path.resolve(profile) : path.join(app.getPath('appData'), 'Note2Quiz'),
+);
 let window: BrowserWindow;
 let store: Store;
 let media: MediaStore;
@@ -56,7 +61,7 @@ async function readDocument(file: string) {
     if (failure.code === 'ENOENT') {
       if (failure.path?.includes('app.asar.unpacked'))
         throw new Error(
-          'Một thành phần của ứng dụng đang bị thiếu. Hãy dùng bản Note2Quiz mới nhất và đóng các bản portable cũ trước khi mở lại.',
+          'Một thành phần của ứng dụng đang bị thiếu. Hãy dùng bản FoldToQuiz mới nhất và đóng các bản portable cũ trước khi mở lại.',
         );
       throw new Error('Không tìm thấy tài liệu tại vị trí đã chọn. Hãy chọn lại file.');
     }
@@ -402,7 +407,7 @@ function register() {
     const result = await dialog.showSaveDialog(window, {
       title: 'Xuất bộ đề',
       defaultPath: deck.title.replace(/[<>:"/\\|?*]/g, '_') + '.n2q.json',
-      filters: [{ name: 'Note2Quiz', extensions: ['json'] }],
+      filters: [{ name: 'FoldToQuiz', extensions: ['json'] }],
     });
     if (result.canceled || !result.filePath) return false;
     await writeFile(
@@ -427,9 +432,9 @@ function register() {
   });
   handle('deck:import', async () => {
     const result = await dialog.showOpenDialog(window, {
-      title: 'Nhập bộ đề Note2Quiz',
+      title: 'Nhập bộ đề FoldToQuiz',
       properties: ['openFile'],
-      filters: [{ name: 'Bộ đề Note2Quiz', extensions: ['json'] }],
+      filters: [{ name: 'Bộ đề FoldToQuiz', extensions: ['json'] }],
     });
     if (result.canceled) return null;
     if ((await stat(result.filePaths[0])).size > 60 * 1024 * 1024)
@@ -452,7 +457,7 @@ function register() {
         await media.import(asset, raw.media[asset.id]);
       }
     } catch {
-      throw new Error('File không phải bộ đề Note2Quiz hợp lệ.');
+      throw new Error('File không phải bộ đề FoldToQuiz hợp lệ.');
     }
     store.data.decks.unshift(deck);
     await store.save();
@@ -471,7 +476,6 @@ app.on('second-instance', () => {
 app.whenReady().then(async () => {
   if (!primaryInstance) return;
   try {
-    app.setName('Note2Quiz');
     store = new Store(app.getPath('userData'));
     await store.load();
     media = new MediaStore(app.getPath('userData'));
@@ -495,7 +499,7 @@ app.whenReady().then(async () => {
       minWidth: 900,
       minHeight: 680,
       backgroundColor: '#f7f9fc',
-      title: 'Note2Quiz',
+      title: 'FoldToQuiz',
       icon: path.join(here, '../dist/icon.png'),
       show: false,
       webPreferences: {
@@ -518,7 +522,7 @@ app.whenReady().then(async () => {
   } catch (error) {
     console.error('Startup failed:', error);
     dialog.showErrorBox(
-      'Không mở được Note2Quiz',
+      'Không mở được FoldToQuiz',
       `Không đọc hoặc ghi được thư viện tại ${app.getPath('userData')}. Dữ liệu chưa bị xóa. Hãy kiểm tra quyền truy cập và file library.json.`,
     );
     app.quit();

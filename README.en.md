@@ -1,4 +1,4 @@
-# Note2Quiz
+# FoldToQuiz
 
 **Your notes. A new way to study.**
 
@@ -8,15 +8,17 @@ An open-source Windows desktop app that turns existing exams into interactive qu
 
 ## Download for Windows
 
-**[Download Note2Quiz for Windows](https://github.com/minh-kendo25/Note2Quiz/releases/latest/download/Note2Quiz-0.7.3-x64-setup.exe)**
+Starting in version 0.7.4, Note2Quiz is called **FoldToQuiz**. Install the update over the previous version to keep your quiz library and study progress.
 
-Windows 10/11 x64. Download the `.exe`, open it and follow the setup wizard. No Node.js installation is needed. See [all releases and SHA-256 checksums](https://github.com/minh-kendo25/Note2Quiz/releases). Private repository downloads require signing in with an account that has access.
+**[Download FoldToQuiz for Windows](https://github.com/minh-kendo25/FoldToQuiz/releases/download/v0.7.4/FoldToQuiz-0.7.4-x64-setup.exe)**
+
+Windows 10/11 x64. Download the `.exe`, open it and follow the setup wizard. No Node.js installation is needed. See [all releases and SHA-256 checksums](https://github.com/minh-kendo25/FoldToQuiz/releases). Private repository downloads require signing in with an account that has access.
 
 Version 0.7.2 makes study actions easier to spot and adds a confirmation dialog before sending a document to Gemini. While Gemini is working, light streams converge above the generation progress. Standard uninstall preserves local study data.
 
 Open the app → **Cài đặt AI** → add your API key → **Tạo bộ đề**. A sample quiz is included to try the UI without a key. This first build is unsigned; Gemini integration has been tested with mocked responses, not a live API key.
 
-![Note2Quiz library](docs/screenshots/library.png)
+![FoldToQuiz library](docs/screenshots/library.png)
 
 ![Practice with immediate feedback](docs/screenshots/practice.png)
 
@@ -102,7 +104,7 @@ See Google's [rate limits](https://ai.google.dev/gemini-api/docs/rate-limits). F
 
 Issues and pull requests are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md). Never include real API keys or private documents in contributions. Run the tests on Windows before submitting a change.
 
-If Note2Quiz helps you study, a star helps others discover it.
+If FoldToQuiz helps you study, a star helps others discover it.
 
 ## License
 

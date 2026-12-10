@@ -43,7 +43,7 @@ c.fill();
 c.drawImage(icon, 24, 38, 68, 68);
 c.fillStyle = '#ffffff';
 c.font = 'bold 21px "Segoe UI"';
-c.fillText('Note2Quiz', 18, 146);
+c.fillText('FoldToQuiz', 18, 146);
 c.font = '12px "Segoe UI"';
 c.fillStyle = '#e3eaff';
 c.fillText('Tài liệu của bạn.', 19, 173);
@@ -75,8 +75,8 @@ function rtf(text) {
 }
 const sections = [
   [
-    'Note2Quiz — Giấy phép và dữ liệu của bạn',
-    'Ứng dụng miễn phí, mã nguồn mở theo giấy phép MIT. Nhà phát triển: minh-kendo25 và cộng đồng Note2Quiz.\nMã nguồn: https://github.com/minh-kendo25/Note2Quiz',
+    'FoldToQuiz — Giấy phép và dữ liệu của bạn',
+    'Ứng dụng miễn phí, mã nguồn mở theo giấy phép MIT. Nhà phát triển: minh-kendo25 và cộng đồng FoldToQuiz.\nMã nguồn: https://github.com/minh-kendo25/FoldToQuiz',
   ],
   [
     'Dùng offline, không cần API key',
@@ -102,4 +102,4 @@ const document =
     .join('') +
   '}';
 await writeFile(path.join(root, 'build/license.rtf'), document, 'ascii');
-console.log('Created Note2Quiz installer artwork and MIT/data notice.');
+console.log('Created FoldToQuiz installer artwork and MIT/data notice.');

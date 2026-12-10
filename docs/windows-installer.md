@@ -2,12 +2,14 @@
 
 `npm run dist` tạo bộ cài NSIS có hướng dẫn, dùng `build/installer.nsh` để mở rộng template của electron-builder. Không thay app ID/GUID hay cơ chế cập nhật/gỡ cài chuẩn.
 
-1. Chào mừng: tên, phiên bản, tác giả và nhận diện Note2Quiz.
+Khi đổi tên hiển thị từ Note2Quiz sang FoldToQuiz ở bản 0.7.4, dự án giữ app ID, `Note2Quiz.exe` và thư mục dữ liệu cũ để bộ cài nhận bản đã cài và dùng lại thư viện. Hai file tải xuống, cửa sổ, shortcut và mục gỡ cài hiển thị tên FoldToQuiz.
+
+1. Chào mừng: tên, phiên bản, tác giả và nhận diện FoldToQuiz.
 2. Giấy phép và dữ liệu: bản MIT nguyên văn, thông tin offline/Gemini; ô đồng ý chưa được chọn sẵn và chặn bước tiếp theo khi chưa chọn.
 3. Phạm vi cài: mặc định tài khoản hiện tại; mọi người dùng có thể cần quyền quản trị.
 4. Thư mục: cho phép thay đổi nơi cài.
 5. Sẵn sàng cài: xác nhận thư mục, chọn shortcut Desktop và Start Menu. Nút Quay lại giữ lựa chọn.
-6. Hoàn tất: có thể mở Note2Quiz ngay.
+6. Hoàn tất: có thể mở FoldToQuiz ngay.
 
 Gỡ cài thông thường chỉ gỡ ứng dụng/shortcut, giữ dữ liệu ôn tập. Cơ chế dòng lệnh của electron-builder như `/S`, `/currentuser`, `/allusers`, `/D=…`, `--no-desktop-shortcut` và cập nhật tự động vẫn dùng hành vi gốc. Trang tùy chọn chỉ áp dụng lựa chọn shortcut khi người dùng thực sự xem và xác nhận trang đó.
 

@@ -1,4 +1,4 @@
-# Đóng góp cho Note2Quiz
+# Đóng góp cho FoldToQuiz
 
 Cảm ơn bạn đã giúp ứng dụng dễ học và dễ dùng hơn.
 
@@ -12,4 +12,4 @@ Không đưa API key thật, file thư viện cá nhân, tài liệu có bản q
 
 Nếu sửa phần đóng gói, cần tạo bản portable rồi chạy `npm run test:portable`. Các lần mở phải dùng thư mục giải nén riêng; phiên thứ hai đóng không được làm mất file PDF/OCR của phiên đầu.
 
-Khi báo lỗi, ghi rõ phiên bản Windows, phiên bản Note2Quiz, loại tài liệu và các bước tái hiện. Nếu gửi tài liệu mẫu, hãy tạo một ví dụ tối giản bạn có quyền chia sẻ.
+Khi báo lỗi, ghi rõ phiên bản Windows, phiên bản FoldToQuiz, loại tài liệu và các bước tái hiện. Nếu gửi tài liệu mẫu, hãy tạo một ví dụ tối giản bạn có quyền chia sẻ.

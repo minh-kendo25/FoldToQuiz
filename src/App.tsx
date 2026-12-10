@@ -63,7 +63,7 @@ function Brand({ small = false }: { small?: boolean }) {
     <div className={`brand ${small ? 'small' : ''}`}>
       <img className="brand-icon" src={`${import.meta.env.BASE_URL}icon.png`} alt="" />
       <span>
-        Note<span className="brand-two">2</span>Quiz
+        Fold<span className="brand-accent">To</span>Quiz
       </span>
     </div>
   );
@@ -155,7 +155,7 @@ export default function App() {
   useEffect(() => {
     alive.current = true;
     if (!api) {
-      setToast({ text: 'Hãy mở Note2Quiz bằng ứng dụng desktop (npm run dev).', error: true });
+      setToast({ text: 'Hãy mở FoldToQuiz bằng ứng dụng desktop (npm run dev).', error: true });
       return;
     }
     api
@@ -284,7 +284,7 @@ export default function App() {
               <ShieldCheck size={15} />
               <span>Bộ đề được lưu trên máy</span>
             </div>
-            <span className="version">Note2Quiz · v{version}</span>
+            <span className="version">FoldToQuiz · v{version}</span>
           </div>
         </aside>
         <div className="main-shell">

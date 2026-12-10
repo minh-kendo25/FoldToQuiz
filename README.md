@@ -1,4 +1,4 @@
-# Note2Quiz
+# FoldToQuiz
 
 Tiếng Việt · [English](README.en.md)
 
@@ -6,25 +6,25 @@ Tiếng Việt · [English](README.en.md)
 
 Ứng dụng Windows mã nguồn mở giúp chuyển đề có sẵn trong PDF, Word và PowerPoint thành bộ câu hỏi trắc nghiệm **offline, không cần key**. Có thể dùng thêm Gemini với **API key của chính bạn** để tạo câu hỏi mới từ lý thuyết. Luyện tập, thi thử và ôn lại câu sai ngay trên máy.
 
-> Phiên bản 0.7.2 có nút bắt đầu rõ ràng cho từng chế độ ôn, hộp xác nhận trước khi gửi tài liệu đến Gemini và hiệu ứng dải sáng khi AI tạo đề.
+> Từ phiên bản 0.7.4, Note2Quiz có tên mới là **FoldToQuiz**. Bạn có thể cài đè để giữ thư viện và tiến độ hiện có.
 
 ## Tải ứng dụng Windows
 
-[![Tải Note2Quiz cho Windows](docs/download-setup.svg)](https://github.com/minh-kendo25/Note2Quiz/releases/latest/download/Note2Quiz-0.7.3-x64-setup.exe)
+[![Tải FoldToQuiz cho Windows](docs/download-setup.svg)](https://github.com/minh-kendo25/FoldToQuiz/releases/download/v0.7.4/FoldToQuiz-0.7.4-x64-setup.exe)
 
 **Windows 10/11 64-bit.** Tải về, mở file `.exe` và làm theo hướng dẫn cài đặt. Không cần cài Node.js.
 
 Bộ cài: **Chào mừng → Giấy phép và dữ liệu → Phạm vi cài → Thư mục → Shortcut → Hoàn tất**. Ô đồng ý giấy phép cần được chọn trước khi tiếp tục. [Chi tiết bộ cài và kiểm thử](docs/windows-installer.md).
 
-Trước khi nâng cấp, hãy lưu bài đang làm và đóng cửa sổ Note2Quiz cũ. Bộ đề và key mã hóa trong dữ liệu ứng dụng vẫn được giữ nguyên.
+Trước khi nâng cấp, hãy lưu bài đang làm và đóng ứng dụng. Bộ đề và key mã hóa trong dữ liệu ứng dụng vẫn được giữ nguyên.
 
-[Xem các bản phát hành và mã SHA-256](https://github.com/minh-kendo25/Note2Quiz/releases). Nếu repo đang private, bạn cần đăng nhập GitHub bằng tài khoản có quyền truy cập để tải.
+[Xem các bản phát hành và mã SHA-256](https://github.com/minh-kendo25/FoldToQuiz/releases). Nếu repo đang private, bạn cần đăng nhập GitHub bằng tài khoản có quyền truy cập để tải.
 
 **Không cần key**. Mở **Tạo bộ đề** → thêm tài liệu → kiểm tra câu hỏi và đáp án đã nhận → lưu. Nếu đọc thiếu, bạn có thể sửa kết quả hoặc chọn **Thử nhận dạng bằng AI**. Khi đã có key, app có thể hiện hộp xác nhận ngay sau khi quét. Gemini chỉ nhận nội dung khi bạn bấm **Xác nhận dùng Gemini**. Nhập bộ đề, làm bài và đề mẫu cũng không cần key.
 
 **Dùng AI:** vào **Cài đặt AI** thêm key, sau đó chọn **Dùng Gemini** khi tạo đề. AI có thể tạo câu hỏi mới từ lý thuyết. Phần Gemini được kiểm thử tự động bằng phản hồi giả lập; chưa xác minh bằng API key thật. Các file exe chưa ký số.
 
-![Thư viện bộ đề Note2Quiz](docs/screenshots/library.png)
+![Thư viện bộ đề FoldToQuiz](docs/screenshots/library.png)
 
 ![Luyện tập với phản hồi đúng sai và giải thích](docs/screenshots/practice.png)
 
@@ -112,7 +112,7 @@ Nếu Electron chưa tải runtime sau `npm ci`, chạy `npx install-electron --
 - Tài liệu được chia thành các phần. Khi số câu ít hơn số phần, lấy các phần trải đều; không đảm bảo bao phủ toàn bộ kiến thức.
 - Chế độ trích câu có sẵn giữ tối đa số câu đã chọn; có thể tạo ít hơn nếu thiếu nội dung, trùng câu hoặc không đủ dữ kiện. Chưa phải bộ phân tích tất cả định dạng đề thi.
 - Thi thử chưa có đồng hồ đếm ngược; app chưa có đồng bộ cloud, auto update hoặc tài khoản.
-- Bộ đề JSON là định dạng của Note2Quiz, không tự thực thi mã hoặc HTML.
+- Bộ đề JSON là định dạng của FoldToQuiz, không tự thực thi mã hoặc HTML.
 
 ## Cấu trúc
 
@@ -128,7 +128,7 @@ Giao diện renderer chạy sandbox, context isolation, không có Node integrat
 
 ## Đóng góp
 
-Đọc [CONTRIBUTING.md](CONTRIBUTING.md). Bạn có thể giúp bằng cách gửi lỗi đọc đề (kèm tài liệu mẫu đã loại dữ liệu riêng tư), cải thiện giao diện, bổ sung khả năng tiếp cận hoặc sửa lỗi. Nếu Note2Quiz hữu ích, một ngôi sao giúp người khác tìm thấy dự án.
+Đọc [CONTRIBUTING.md](CONTRIBUTING.md). Bạn có thể giúp bằng cách gửi lỗi đọc đề (kèm tài liệu mẫu đã loại dữ liệu riêng tư), cải thiện giao diện, bổ sung khả năng tiếp cận hoặc sửa lỗi. Nếu FoldToQuiz hữu ích, một ngôi sao giúp người khác tìm thấy dự án.
 
 ## License
 

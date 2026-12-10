@@ -11,7 +11,7 @@ import { createCanvas } from '@napi-rs/canvas';
 
 const root = path.resolve(import.meta.dirname, '..');
 const { version } = JSON.parse(await readFile(path.join(root, 'package.json'), 'utf8'));
-const executable = path.join(root, 'release', `Note2Quiz-${version}-x64-portable.exe`);
+const executable = path.join(root, 'release', `FoldToQuiz-${version}-x64-portable.exe`);
 const profile = path.join(root, 'work', 'portable-' + randomUUID());
 await mkdir(profile, { recursive: true });
 await access(executable);

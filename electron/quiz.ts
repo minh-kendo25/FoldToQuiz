@@ -72,7 +72,7 @@ export const responseSchema = {
 export function demoDeck() {
   return {
     id: randomUUID(),
-    title: 'Khởi động cùng Note2Quiz',
+    title: 'Khởi động cùng FoldToQuiz',
     createdAt: new Date().toISOString(),
     fileName: 'Bộ đề mẫu',
     results: {},
@@ -129,7 +129,7 @@ export function demoDeck() {
     ].map((q) => ({
       ...q,
       id: randomUUID(),
-      sourceLabel: 'Hướng dẫn Note2Quiz',
+      sourceLabel: 'Hướng dẫn FoldToQuiz',
       sourceQuote: 'Bộ câu hỏi minh họa được viết sẵn để bạn thử giao diện.',
       needsReview: false,
     })),

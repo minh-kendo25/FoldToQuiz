@@ -42,6 +42,8 @@ jobs:
       - run: npm run dist
       - name: Test install, upgrade and uninstall
         shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: ./scripts/installer-smoke.ps1
       - run: npx electron-builder --win portable --x64 --publish never
       - run: npm run test:portable
@@ -66,7 +68,7 @@ jobs:
         run: |
           $ErrorActionPreference = 'Stop'
           $version = $env:RELEASE_VERSION
-          $names = @("Note2Quiz-$version-x64-portable.exe", "Note2Quiz-$version-x64-setup.exe")
+          $names = @("FoldToQuiz-$version-x64-portable.exe", "FoldToQuiz-$version-x64-setup.exe")
           if (@(Get-ChildItem -LiteralPath release -Filter '*.exe').Count -ne 2) { throw 'Unexpected build files.' }
           $checksums = foreach ($name in $names) {
             $file = Get-Item -LiteralPath (Join-Path release $name)
@@ -75,5 +77,5 @@ jobs:
             "$hash  $name"
           }
           $checksums | Set-Content -Encoding ascii -LiteralPath release/SHA256SUMS.txt
-          gh release create "v$version" --repo $env:GITHUB_REPOSITORY --target $env:GITHUB_SHA --title "Note2Quiz $version" --notes-file "docs/releases/$version.md" --draft "release/$($names[0])" "release/$($names[1])" release/SHA256SUMS.txt
+          gh release create "v$version" --repo $env:GITHUB_REPOSITORY --target $env:GITHUB_SHA --title "FoldToQuiz $version" --notes-file "docs/releases/$version.md" --draft "release/$($names[0])" "release/$($names[1])" release/SHA256SUMS.txt
           if ($LASTEXITCODE -ne 0) { throw 'Draft release upload failed.' }

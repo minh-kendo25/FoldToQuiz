@@ -1,6 +1,6 @@
 {
-  "name": "note2quiz",
-  "version": "0.7.3",
+  "name": "foldtoquiz",
+  "version": "0.7.4",
   "description": "Import quizzes offline with local OCR, or generate questions with your own Gemini API key.",
   "private": true,
   "type": "module",
@@ -9,10 +9,10 @@
     "name": "minh-kendo25",
     "url": "https://github.com/minh-kendo25"
   },
-  "homepage": "https://github.com/minh-kendo25/Note2Quiz",
+  "homepage": "https://github.com/minh-kendo25/FoldToQuiz",
   "repository": {
     "type": "git",
-    "url": "https://github.com/minh-kendo25/Note2Quiz.git"
+    "url": "https://github.com/minh-kendo25/FoldToQuiz.git"
   },
   "license": "MIT",
   "scripts": {
@@ -32,7 +32,7 @@
   },
   "build": {
     "appId": "org.note2quiz.desktop",
-    "productName": "Note2Quiz",
+    "productName": "FoldToQuiz",
     "copyright": "Copyright © 2026 Note2Quiz contributors",
     "directories": {
       "output": "release"
@@ -46,7 +46,7 @@
     "extraFiles": [
       {
         "from": "LICENSE",
-        "to": "LICENSE.Note2Quiz.txt"
+        "to": "LICENSE.FoldToQuiz.txt"
       }
     ],
     "asar": true,
@@ -56,11 +56,12 @@
     ],
     "win": {
       "target": "nsis",
+      "executableName": "Note2Quiz",
       "signAndEditExecutable": true,
       "icon": "build/icon.ico"
     },
     "portable": {
-      "artifactName": "Note2Quiz-${version}-${arch}-portable.${ext}",
+      "artifactName": "FoldToQuiz-${version}-${arch}-portable.${ext}",
       "unpackDirName": true,
       "useZip": true,
       "splashImage": "build/portable-splash.bmp"
@@ -72,7 +73,7 @@
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
-      "shortcutName": "Note2Quiz",
+      "shortcutName": "FoldToQuiz",
       "include": "build/installer.nsh",
       "license": "build/license.rtf",
       "installerIcon": "build/icon.ico",
@@ -83,13 +84,13 @@
       "installerLanguages": [
         "vi_VN"
       ],
-      "uninstallDisplayName": "Note2Quiz",
-      "uninstallUrlHelp": "https://github.com/minh-kendo25/Note2Quiz/issues",
-      "uninstallUrlUpdateInfo": "https://github.com/minh-kendo25/Note2Quiz/releases",
+      "uninstallDisplayName": "FoldToQuiz",
+      "uninstallUrlHelp": "https://github.com/minh-kendo25/FoldToQuiz/issues",
+      "uninstallUrlUpdateInfo": "https://github.com/minh-kendo25/FoldToQuiz/releases",
       "differentialPackage": false,
       "useZip": true
     },
-    "artifactName": "Note2Quiz-${version}-${arch}-setup.${ext}"
+    "artifactName": "FoldToQuiz-${version}-${arch}-setup.${ext}"
   },
   "dependencies": {
     "@napi-rs/canvas": "^1.2.1",

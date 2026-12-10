@@ -51,7 +51,7 @@ try {
   await launch();
   await page.screenshot({ path: path.join(screenshots, '01-library-empty.png'), fullPage: true });
   await page.getByRole('button', { name: 'Thử bộ đề mẫu' }).click();
-  await expect(page.getByRole('heading', { name: 'Khởi động cùng Note2Quiz' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Khởi động cùng FoldToQuiz' })).toBeVisible();
   await page.getByRole('button', { name: 'Bắt đầu luyện tập', exact: true }).click();
   await expect(page.locator('.answer-option')).toHaveCount(4);
   let current = await state();
@@ -65,7 +65,7 @@ try {
   await page.screenshot({ path: path.join(screenshots, '02-practice.png'), fullPage: true });
   await application.close();
   await launch();
-  await page.getByRole('button', { name: 'Khởi động cùng Note2Quiz', exact: true }).click();
+  await page.getByRole('button', { name: 'Khởi động cùng FoldToQuiz', exact: true }).click();
   await page.getByRole('button', { name: 'Học tiếp', exact: true }).click();
   await expect(page.locator('.answer-feedback')).toContainText('Chưa đúng');
   await page.getByRole('button', { name: 'Kết thúc', exact: true }).click();

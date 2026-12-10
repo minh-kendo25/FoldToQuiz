@@ -1,4 +1,4 @@
-// Original Note2Quiz mark: a folded answer sheet with a mint check badge.
+// Original FoldToQuiz mark: a folded answer sheet with a mint check badge.
 import { createCanvas, Path2D } from '@napi-rs/canvas';
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
