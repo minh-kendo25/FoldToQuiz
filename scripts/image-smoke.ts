@@ -130,6 +130,8 @@ try {
   assert.equal((await state()).keys.length, 0);
   await start(/^Bắt đầu luyện tập$/);
   await page.locator('.answer-option').nth(0).click();
+  // The renderer reflects the draft after the save IPC has finished writing it.
+  await expect(page.locator('.answer-option').nth(0)).toHaveAttribute('aria-checked', 'true');
   await expect(page.locator('.answer-feedback')).toHaveCount(0);
   assert.deepEqual(Object.values((await state()).decks[0].session!.drafts!), [[0]]);
   assert.deepEqual((await state()).decks[0].results, {});
