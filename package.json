@@ -1,6 +1,6 @@
 {
   "name": "foldtoquiz",
-  "version": "0.8.0",
+  "version": "0.8.1",
   "description": "Import quizzes offline with local OCR, or generate questions with your own Gemini API key.",
   "private": true,
   "type": "module",
@@ -21,7 +21,7 @@
     "build": "npm run typecheck && vite build && node scripts/build.mjs",
     "start": "electron .",
     "test": "tsx --test tests/*.test.ts",
-    "test:e2e": "npm run build && tsx scripts/smoke.ts && tsx scripts/image-smoke.ts && tsx scripts/ui-smoke.ts && tsx scripts/ai-smoke.ts",
+    "test:e2e": "npm run build && tsx scripts/smoke.ts && tsx scripts/image-smoke.ts && tsx scripts/ui-smoke.ts && tsx scripts/ai-smoke.ts && tsx scripts/language-smoke.ts",
     "test:portable": "node scripts/portable-smoke.mjs",
     "test:updates": "esbuild scripts/update-smoke.ts --bundle --platform=node --format=esm --packages=external --outfile=work/update-smoke.mjs && electron work/update-smoke.mjs",
     "installer:assets": "node scripts/installer-assets.mjs",

@@ -1,3 +1,4 @@
+import { t } from '../shared/i18n.js';
 import { applyFormatting } from './format-answers.js';
 import { randomUUID } from 'node:crypto';
 import type { DocumentData, OfflineImport, OfflineQuestion } from '../shared/model.js';
@@ -204,7 +205,7 @@ export function extractClassic(document: DocumentData): OfflineImport {
     if (!optionsAt) {
       skipped.push({
         number: start.number,
-        reason: 'Chưa tách được nhóm 2–8 lựa chọn có nhãn liên tiếp.',
+        reason: t('Chưa tách được nhóm 2–8 lựa chọn có nhãn liên tiếp.'),
       });
       continue;
     }
@@ -213,7 +214,10 @@ export function extractClassic(document: DocumentData): OfflineImport {
       content.slice(m.end, optionsAt[j + 1]?.index ?? content.length).trim(),
     );
     if (!stem || options.some((o) => !o)) {
-      skipped.push({ number: start.number, reason: 'Nội dung câu hỏi hoặc lựa chọn đang trống.' });
+      skipped.push({
+        number: start.number,
+        reason: t('Nội dung câu hỏi hoặc lựa chọn đang trống.'),
+      });
       continue;
     }
     const allEntries = answerTable.get(start.number) ?? [];
@@ -246,30 +250,34 @@ export function extractClassic(document: DocumentData): OfflineImport {
     const importWarnings =
       confidence < 65
         ? [
-            'Chữ OCR trong câu này khó đọc; cần đối chiếu bản gốc. Điểm OCR không phải độ đúng của đáp án.',
+            t(
+              'Chữ OCR trong câu này khó đọc; cần đối chiếu bản gốc. Điểm OCR không phải độ đúng của đáp án.',
+            ),
           ]
         : [];
     if (start.number.startsWith('auto-'))
       importWarnings.push(
-        'Câu không đánh số: ghép theo vị trí nội dung và nhóm lựa chọn. Hãy đối chiếu phạm vi câu.',
+        t(
+          'Câu không đánh số: ghép theo vị trí nội dung và nhóm lựa chọn. Hãy đối chiếu phạm vi câu.',
+        ),
       );
     const uncertainAnswer = answerRow?.confidence !== undefined && answerRow.confidence < 65;
     if (uncertainAnswer)
-      importWarnings.push('Đáp án nằm trong vùng OCR khó đọc; app để trống để tránh gán sai.');
+      importWarnings.push(t('Đáp án nằm trong vùng OCR khó đọc; app để trống để tránh gán sai.'));
     const duplicates =
       new Set(options.map((o) => o.replace(/\s+/g, ' ').toLocaleLowerCase())).size !==
       options.length;
     if (duplicates) duplicateOptions.push(start.number);
     const explanation = conflict
-      ? 'Các đáp án trong tài liệu không thống nhất. Hãy đối chiếu và chọn đáp án.'
+      ? t('Các đáp án trong tài liệu không thống nhất. Hãy đối chiếu và chọn đáp án.')
       : explanationAt >= 0
         ? body
             .slice(explanationAt)
             .replace(/^\s*(?:giải\s*thích|lời\s*giải|explanation|解説)\s*[:：]\s*/iu, '')
             .trim()
         : answer === null
-          ? 'Chưa có đáp án gốc. Hãy chọn đáp án sau khi kiểm tra tài liệu.'
-          : 'Đáp án được lấy từ tài liệu gốc; hãy kiểm tra lại trước khi học.';
+          ? t('Chưa có đáp án gốc. Hãy chọn đáp án sau khi kiểm tra tài liệu.')
+          : t('Đáp án được lấy từ tài liệu gốc; hãy kiểm tra lại trước khi học.');
     const question: OfflineQuestion = {
       id: randomUUID(),
       text: stem.slice(0, 5000),
@@ -323,13 +331,14 @@ export function extractClassic(document: DocumentData): OfflineImport {
         label: scopedEntries[0].row.label.slice(0, 200),
         text: scopedEntries[0].row.text.slice(0, 500),
       };
-      origin.question.explanation = 'Đáp án từ bảng đáp án của cùng phần trong tài liệu.';
+      origin.question.explanation = t('Đáp án từ bảng đáp án của cùng phần trong tài liệu.');
     } else {
       origin.question.answerIndex = null;
       origin.question.answerIndexes = undefined;
       origin.question.answerEvidence = undefined;
-      origin.question.explanation =
-        'Số câu bị lặp giữa các phần; không tự gán từ bảng đáp án. Hãy đối chiếu và chọn đáp án.';
+      origin.question.explanation = t(
+        'Số câu bị lặp giữa các phần; không tự gán từ bảng đáp án. Hãy đối chiếu và chọn đáp án.',
+      );
     }
   }
   const counts = new Map<number, number>();
@@ -341,7 +350,11 @@ export function extractClassic(document: DocumentData): OfflineImport {
     for (const q of questions)
       if (q.options.length !== usual)
         q.importWarnings?.push(
-          `Câu có ${q.options.length} lựa chọn, khác mức phổ biến ${usual} lựa chọn trong đề. Kiểm tra có lựa chọn bị mất khi đọc hay không.`,
+          t(
+            'Câu có {0} lựa chọn, khác mức phổ biến {1} lựa chọn trong đề. Kiểm tra có lựa chọn bị mất khi đọc hay không.',
+            q.options.length,
+            usual,
+          ),
         );
   }
   const intro = ascii(
@@ -357,21 +370,34 @@ export function extractClassic(document: DocumentData): OfflineImport {
   );
   const expected = count ? Number(count[1] || count[2]) : null;
   const warnings = [
-    `Đã nhận ${Math.min(questions.length, 500)} câu.${skipped.length ? ` Bỏ qua ${skipped.length} câu chưa tách đầy đủ.` : ''}`,
+    t(
+      'Đã nhận {0} câu.{1}',
+      Math.min(questions.length, 500),
+      skipped.length ? t(' Bỏ qua {0} câu chưa tách đầy đủ.', skipped.length) : '',
+    ),
   ];
   if (expected && expected !== questions.length)
     warnings.push(
-      `Tài liệu ghi ${expected} câu nhưng mới nhận được ${questions.length} câu. Hãy kiểm tra phần còn thiếu.`,
+      t(
+        'Tài liệu ghi {0} câu nhưng mới nhận được {1} câu. Hãy kiểm tra phần còn thiếu.',
+        expected,
+        questions.length,
+      ),
     );
   if (duplicateOptions.length)
     warnings.push(
-      `Câu ${duplicateOptions.join(', ')} có lựa chọn trùng nhau trong bản gốc. App giữ nguyên; hãy kiểm tra trước khi lưu.`,
+      t(
+        'Câu {0} có lựa chọn trùng nhau trong bản gốc. App giữ nguyên; hãy kiểm tra trước khi lưu.',
+        duplicateOptions.join(', '),
+      ),
     );
   if (questions.length > 500)
-    warnings.push('Chỉ lấy 500 câu đầu. Hãy chia tài liệu nếu muốn nhập thêm.');
+    warnings.push(t('Chỉ lấy 500 câu đầu. Hãy chia tài liệu nếu muốn nhập thêm.'));
   if (!questions.length)
     warnings.push(
-      'Đã đọc được văn bản nhưng chưa nhận ra cấu trúc câu hỏi và các lựa chọn. Bạn có thể dùng AI để xử lý bố cục khác hoặc xem văn bản đã đọc nếu tài liệu bị lỗi OCR.',
+      t(
+        'Đã đọc được văn bản nhưng chưa nhận ra cấu trúc câu hỏi và các lựa chọn. Bạn có thể dùng AI để xử lý bố cục khác hoặc xem văn bản đã đọc nếu tài liệu bị lỗi OCR.',
+      ),
     );
   return {
     questions: questions.slice(0, 500),
@@ -414,16 +440,16 @@ function extractStructured(document: DocumentData): OfflineImport {
         found = [
           {
             id: randomUUID(),
-            text: unit.text.slice(0, labels[0].index).trim() || 'Xem ảnh câu hỏi gốc.',
-            options: labels.map((_, i) => `Lựa chọn ${String.fromCharCode(65 + i)}`),
+            text: unit.text.slice(0, labels[0].index).trim() || t('Xem ảnh câu hỏi gốc.'),
+            options: labels.map((_, i) => t('Lựa chọn {0}', String.fromCharCode(65 + i))),
             answerIndex: null,
-            explanation: 'Đối chiếu ảnh gốc và đáp án bên dưới.',
+            explanation: t('Đối chiếu ảnh gốc và đáp án bên dưới.'),
             sourceLabel: frame.label,
             sourceQuote: unit.text.slice(0, 8000),
             needsReview: true,
             showSourceImage: true,
             importWarnings: [
-              'Lựa chọn dạng ảnh/chữ chưa đọc đủ. Các nút tương ứng với nhãn trong ảnh gốc.',
+              t('Lựa chọn dạng ảnh/chữ chưa đọc đủ. Các nút tương ứng với nhãn trong ảnh gốc.'),
             ],
           },
         ];
@@ -435,8 +461,9 @@ function extractStructured(document: DocumentData): OfflineImport {
         label: frame.label,
         assetIds: frame.assetIds,
         text: unit.text,
-        reason:
+        reason: t(
           'Chưa tách được câu/lựa chọn trong khung này; có thể là tiêu đề, quảng cáo hoặc câu cần nhập tay.',
+        ),
       });
       continue;
     }
@@ -444,11 +471,11 @@ function extractStructured(document: DocumentData): OfflineImport {
     for (const q of found) {
       q.sourceAssetIds = frame.assetIds;
       q.importWarnings = [
-        ...(q.importWarnings ?? []).filter((w) => !w.startsWith('Câu không đánh số:')),
+        ...(q.importWarnings ?? []).filter((w) => !w.startsWith(t('Câu không đánh số:'))),
         ...frame.warnings,
       ];
       if (text !== unit.text)
-        q.importWarnings.push('Đã khôi phục nhãn lựa chọn thiếu dấu; hãy đối chiếu ảnh gốc.');
+        q.importWarnings.push(t('Đã khôi phục nhãn lựa chọn thiếu dấu; hãy đối chiếu ảnh gốc.'));
       q.sourceLabel = frame.label;
       q.sourceQuote = (q.sourceQuote + '\n' + frame.caption).trim().slice(0, 8000);
       const lines = frame.caption
@@ -470,7 +497,7 @@ function extractStructured(document: DocumentData): OfflineImport {
           q.answerIndexes = undefined;
           q.proposedAnswerIndexes = undefined;
           q.importWarnings.push(
-            'Đáp án trong ảnh và dòng chú thích bên ngoài không thống nhất. Hãy đối chiếu.',
+            t('Đáp án trong ảnh và dòng chú thích bên ngoài không thống nhất. Hãy đối chiếu.'),
           );
         } else {
           q.answerIndex = captionAnswers[0];
@@ -482,10 +509,10 @@ function extractStructured(document: DocumentData): OfflineImport {
           };
           q.explanation =
             lines.slice(1).join('\n').slice(0, 8000) ||
-            'Đáp án được ghép từ dòng chữ ngay sau khung câu hỏi.';
+            t('Đáp án được ghép từ dòng chữ ngay sau khung câu hỏi.');
         }
       } else if (captionAnswers && found.length > 1) {
-        q.importWarnings.push('Một ảnh có nhiều câu; chưa tự gán dòng đáp án rời cho từng câu.');
+        q.importWarnings.push(t('Một ảnh có nhiều câu; chưa tự gán dòng đáp án rời cho từng câu.'));
       } else if (!correctAnswers(q).length && first) {
         const prefix = first
           .split(/[（(:：]/)[0]
@@ -499,7 +526,7 @@ function extractStructured(document: DocumentData): OfflineImport {
         if (matches.length === 1) {
           q.proposedAnswerIndexes = matches;
           q.importWarnings.push(
-            'Đầu lời giải trùng nội dung một lựa chọn. Đây là gợi ý cần xác nhận, chưa tự chấm.',
+            t('Đầu lời giải trùng nội dung một lựa chọn. Đây là gợi ý cần xác nhận, chưa tự chấm.'),
           );
         }
         q.explanation = frame.caption.slice(0, 8000);
@@ -510,7 +537,7 @@ function extractStructured(document: DocumentData): OfflineImport {
         q.answerIndex = null;
         q.answerIndexes = undefined;
         q.importWarnings.push(
-          `Câu yêu cầu ${count} đáp án nhưng nguồn đọc được chưa khớp số lượng. Hãy kiểm tra.`,
+          t('Câu yêu cầu {0} đáp án nhưng nguồn đọc được chưa khớp số lượng. Hãy kiểm tra.', count),
         );
       }
       q.selectionMode =
@@ -532,14 +559,21 @@ function extractStructured(document: DocumentData): OfflineImport {
   return {
     questions: questions.slice(0, 500),
     warnings: [
-      `Đã nhận ${Math.min(questions.length, 500)} câu từ ${frames.length} khung ảnh và phần chữ.`,
+      t(
+        'Đã nhận {0} câu từ {1} khung ảnh và phần chữ.',
+        Math.min(questions.length, 500),
+        frames.length,
+      ),
       ...(unresolved.length
         ? [
-            `${unresolved.length} khung chưa xác định là câu hỏi; xem ảnh gốc để xác nhận bỏ qua hoặc nhập tay.`,
+            t(
+              '{0} khung chưa xác định là câu hỏi; xem ảnh gốc để xác nhận bỏ qua hoặc nhập tay.',
+              unresolved.length,
+            ),
           ]
         : []),
       ...(joined
-        ? [`Đã nối ${joined} khung qua trang. Các câu này được đánh dấu để đối chiếu.`]
+        ? [t('Đã nối {0} khung qua trang. Các câu này được đánh dấu để đối chiếu.', joined)]
         : []),
     ],
     report: {
@@ -586,7 +620,7 @@ export function extractOffline(document: DocumentData): OfflineImport {
         q.answerEvidence = undefined;
         q.importWarnings = [
           ...(q.importWarnings ?? []),
-          'Đáp án sau câu và bảng cuối tài liệu không khớp.',
+          t('Đáp án sau câu và bảng cuối tài liệu không khớp.'),
         ].slice(0, 8);
       }
     }

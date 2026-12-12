@@ -1,10 +1,11 @@
+import { t } from './i18n.js';
 import type { DocumentData, SourceUnit } from './model.js';
 export function splitSources(units: SourceUnit[], limit = 48000): SourceUnit[][] {
   const pieces: SourceUnit[] = [];
   for (const original of units) {
     const unit = original.text
       ? original
-      : { ...original, text: original.frame ? '[Khung ảnh cần đọc]' : '' };
+      : { ...original, text: original.frame ? t('[Khung ảnh cần đọc]') : '' };
     for (let at = 0; at < unit.text.length;) {
       let end = Math.min(at + limit, unit.text.length);
       if (end < unit.text.length) {

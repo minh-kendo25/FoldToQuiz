@@ -1,3 +1,4 @@
+import { t } from '../shared/i18n.js';
 import { createCanvas, loadImage } from '@napi-rs/canvas';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -21,7 +22,7 @@ export class LocalOCR {
   async recognize(image: Buffer, label: string) {
     this.options.signal?.throwIfAborted();
     this.currentLabel = label;
-    this.options.onProgress?.(`OCR trên máy · ${label} · đang khởi động…`);
+    this.options.onProgress?.(t('OCR trên máy · {0} · đang khởi động…', label));
     if (!this.worker) {
       const workerPath = unpacked(
         path.join(
@@ -40,7 +41,7 @@ export class LocalOCR {
         logger: (message) => {
           if (message.status === 'recognizing text')
             this.options.onProgress?.(
-              `OCR trên máy · ${this.currentLabel} · ${Math.round(message.progress * 100)}%`,
+              t('OCR trên máy · {0} · {1}%', this.currentLabel, Math.round(message.progress * 100)),
             );
         },
         errorHandler: () => {},
@@ -54,7 +55,7 @@ export class LocalOCR {
     const aborted = new Promise<never>((_, reject) => {
       const handler = () => {
         void this.close();
-        reject(new Error('Đã dừng đọc tài liệu.'));
+        reject(new Error(t('Đã dừng đọc tài liệu.')));
       };
       this.options.signal?.addEventListener('abort', handler, { once: true });
       this.removeAbort = () => this.options.signal?.removeEventListener('abort', handler);

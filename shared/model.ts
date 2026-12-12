@@ -119,7 +119,9 @@ export const deckSchema = z
     { message: 'Thiếu hoặc sai tham chiếu ảnh nguồn.' },
   );
 export type Deck = z.infer<typeof deckSchema>;
+export const languageSchema = z.enum(['vi', 'en']);
 export const settingsSchema = z.object({
+  language: languageSchema.optional(),
   model: z
     .string()
     .trim()
@@ -175,6 +177,7 @@ export const generationOptionsSchema = z.object({
 });
 export type GenerationOptions = z.infer<typeof generationOptionsSchema>;
 export type Job = {
+  language?: 'vi' | 'en';
   id: string;
   document: DocumentData;
   options: GenerationOptions;
@@ -224,6 +227,7 @@ export interface DesktopAPI {
   }): Promise<{ state: AppState; added: number; duplicates: number }>;
   removeKey(id: string): Promise<AppState>;
   checkKey(id: string): Promise<{ message: string; models: string[] }>;
+  saveLanguage(language: 'vi' | 'en'): Promise<void>;
   saveSettings(settings: Settings): Promise<AppState>;
   generate(input: { documentId: string; options: GenerationOptions }): Promise<void>;
   resumeJob(): Promise<void>;

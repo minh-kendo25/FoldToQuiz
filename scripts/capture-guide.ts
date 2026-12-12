@@ -2,12 +2,16 @@ import { _electron as electron, type Locator } from '@playwright/test';
 import { createCanvas, loadImage } from '@napi-rs/canvas';
 import { mkdir, mkdtemp, writeFile } from 'node:fs/promises';
 import path from 'node:path';
+import { setLanguage, t } from '../shared/i18n.js';
+
+const english = process.argv.includes('--en');
+setLanguage(english ? 'en' : 'vi');
 
 const root = path.resolve(import.meta.dirname, '..');
 const work = path.join(root, 'work');
 await mkdir(work, { recursive: true });
 const profile = await mkdtemp(path.join(work, 'guide-capture-'));
-const output = path.join(root, 'public', 'guide');
+const output = path.join(root, 'public', 'guide', english ? 'en' : '');
 await mkdir(output, { recursive: true });
 const width = 1080;
 const height = 660;
@@ -22,7 +26,9 @@ try {
   const page = await app.firstWindow();
   await page.setViewportSize({ width, height });
   const shots: Record<string, number[]> = {};
-  const button = (name: string) => page.getByRole('button', { name, exact: true });
+  if (english) await page.getByRole('button', { name: 'English', exact: true }).click();
+  const button = (name: Parameters<typeof t>[0]) =>
+    page.getByRole('button', { name: t(name), exact: true });
   async function capture(name: string, target: Locator) {
     await target.scrollIntoViewIfNeeded();
     const screenshot = await page.screenshot({
@@ -44,11 +50,13 @@ try {
     ].map((value) => Number(value.toFixed(2)));
   }
 
-  const document = path.join(profile, 'Ôn tập địa lý.txt');
+  const document = path.join(profile, english ? 'Geography review.txt' : 'Ôn tập địa lý.txt');
   await writeFile(
     document,
-    'Câu 1. Châu lục nào có diện tích lớn nhất?\nA. Châu Âu\nB. Châu Á\nC. Châu Phi\nD. Châu Đại Dương\n\n' +
-      'Câu 2. Việt Nam nằm ở khu vực nào?\nA. Đông Nam Á\nB. Trung Á\nC. Đông Âu\nD. Nam Á\nĐáp án: A',
+    english
+      ? 'Question 1. Which continent has the largest land area?\nA. Europe\nB. Asia\nC. Africa\nD. Oceania\n\nQuestion 2. Where is Vietnam located?\nA. Southeast Asia\nB. Central Asia\nC. Eastern Europe\nD. South Asia\nAnswer: A'
+      : 'Câu 1. Châu lục nào có diện tích lớn nhất?\nA. Châu Âu\nB. Châu Á\nC. Châu Phi\nD. Châu Đại Dương\n\n' +
+          'Câu 2. Việt Nam nằm ở khu vực nào?\nA. Đông Nam Á\nB. Trung Á\nC. Đông Âu\nD. Nam Á\nĐáp án: A',
   );
   await app.evaluate(({ dialog }, filePath) => {
     dialog.showOpenDialog = (async () => ({
@@ -61,11 +69,14 @@ try {
   const choose = button('Chọn tài liệu');
   await capture('choose', choose);
   await choose.click();
-  const answer = page.getByRole('radio', { name: 'Đáp án đúng câu 1 B', exact: true });
+  const answer = page.getByRole('radio', {
+    name: t('Đáp án đúng câu {0} {1}', 1, 'B'),
+    exact: true,
+  });
   await capture('review', answer);
   await answer.check();
   await page
-    .getByRole('checkbox', { name: 'Tôi đã đối chiếu câu hỏi và đáp án với tài liệu gốc' })
+    .getByRole('checkbox', { name: t('Tôi đã đối chiếu câu hỏi và đáp án với tài liệu gốc') })
     .check();
   const save = button('Lưu bộ đề');
   await capture('save', save);
@@ -79,12 +90,14 @@ try {
   await capture('paste', button('Dán danh sách'));
   const examples = ['AQ.' + 'demo-a'.repeat(5), 'AQ.' + 'demo-b'.repeat(5)];
   await page
-    .getByRole('textbox', { name: 'Khóa API Gemini', exact: true })
+    .getByRole('textbox', { name: t('Khóa API Gemini'), exact: true })
     .fill(examples.join('\n'));
-  await page.getByRole('textbox', { name: /Dự án Google Cloud/ }).fill('du-an-hoc-tap');
-  await capture('keys', button('Thêm 2 khóa'));
+  await page
+    .getByRole('textbox', { name: t('Dự án Google Cloud') })
+    .fill(english ? 'study-project' : 'du-an-hoc-tap');
+  await capture('keys', page.getByRole('button', { name: t('Thêm {0} khóa', 2), exact: true }));
   await writeFile(
-    path.join(root, 'src', 'guide-shots.json'),
+    path.join(root, 'src', english ? 'guide-shots-en.json' : 'guide-shots.json'),
     JSON.stringify(shots, null, 2) + '\n',
   );
 } finally {

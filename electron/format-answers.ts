@@ -1,3 +1,4 @@
+import { t } from '../shared/i18n.js';
 import type { DocumentData, OfflineImport } from '../shared/model.js';
 import { correctAnswers } from '../shared/answers.js';
 const norm = (s: string) => s.normalize('NFKC').replace(/\s+/g, ' ').trim();
@@ -41,7 +42,7 @@ export function applyFormatting(document: DocumentData, result: OfflineImport) {
       if (sets.size > 1)
         q.importWarnings = [
           ...(q.importWarnings ?? []),
-          'Màu đỏ và chữ đậm đánh dấu khác nhau; cần đối chiếu.',
+          t('Màu đỏ và chữ đậm đánh dấu khác nhau; cần đối chiếu.'),
         ].slice(0, 8);
       continue;
     }
@@ -50,7 +51,7 @@ export function applyFormatting(document: DocumentData, result: OfflineImport) {
       if (correctAnswers(q).join(',') !== values.join(','))
         q.importWarnings = [
           ...(q.importWarnings ?? []),
-          'Định dạng nổi bật khác đáp án ghi bằng chữ; giữ đáp án chữ để bạn đối chiếu.',
+          t('Định dạng nổi bật khác đáp án ghi bằng chữ; giữ đáp án chữ để bạn đối chiếu.'),
         ].slice(0, 8);
       continue;
     }
@@ -59,11 +60,15 @@ export function applyFormatting(document: DocumentData, result: OfflineImport) {
     q.answerEvidence = {
       kind: 'format',
       label: q.sourceLabel,
-      text: `Lựa chọn ${values.map((i) => String.fromCharCode(65 + i)).join(', ')} có định dạng ${[...votes.keys()].join('/')}. Cần xác nhận vì định dạng có thể chỉ để nhấn mạnh.`,
+      text: t(
+        'Lựa chọn {0} có định dạng {1}. Cần xác nhận vì định dạng có thể chỉ để nhấn mạnh.',
+        values.map((i) => String.fromCharCode(65 + i)).join(', '),
+        [...votes.keys()].join('/'),
+      ),
     };
     q.importWarnings = [
       ...(q.importWarnings ?? []),
-      'Gợi ý từ màu đỏ/chữ đậm, chưa coi là đáp án đúng cho đến khi bạn xác nhận.',
+      t('Gợi ý từ màu đỏ/chữ đậm, chưa coi là đáp án đúng cho đến khi bạn xác nhận.'),
     ].slice(0, 8);
   }
   return result;

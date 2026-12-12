@@ -1,3 +1,4 @@
+import { t } from '../shared/i18n.js';
 import { createHash } from 'node:crypto';
 import { mkdir, readFile, writeFile, rename, readdir, unlink } from 'node:fs/promises';
 import path from 'node:path';
@@ -14,7 +15,7 @@ export class MediaStore {
   }
   async put(meta: SourceAsset, data: Buffer) {
     if (!validId(meta.id) || data.length > 3_000_000 || assetId(data) !== meta.id)
-      throw Error('Ảnh nguồn không hợp lệ.');
+      throw Error(t('Ảnh nguồn không hợp lệ.'));
     await mkdir(this.directory, { recursive: true });
     const target = path.join(this.directory, meta.id + '.img');
     try {
@@ -38,9 +39,9 @@ export class MediaStore {
   }
   async import(meta: SourceAsset, uri: string) {
     const m = /^data:image\/(jpeg|png);base64,([A-Za-z0-9+/=]+)$/.exec(uri);
-    if (!m) throw Error('Ảnh trong bộ đề không hợp lệ.');
+    if (!m) throw Error(t('Ảnh trong bộ đề không hợp lệ.'));
     const data = Buffer.from(m[2], 'base64');
-    if (data.length > 3_000_000) throw Error('Ảnh trong bộ đề quá lớn.');
+    if (data.length > 3_000_000) throw Error(t('Ảnh trong bộ đề quá lớn.'));
     // Check raster dimensions before asking any decoder to allocate its pixel buffer.
     let width = 0,
       height = 0;
@@ -79,7 +80,7 @@ export class MediaStore {
       width !== meta.width ||
       height !== meta.height
     )
-      throw Error('Kích thước ảnh nguồn không hợp lệ.');
+      throw Error(t('Kích thước ảnh nguồn không hợp lệ.'));
     await this.put(meta, data);
   }
   async prune(keep: Set<string>) {
@@ -122,8 +123,8 @@ export class AssetCollector {
       id = assetId(data);
     if (!this.assets[id]) {
       if (this.bytes + data.length > 20_000_000) {
-        if (!this.warnings.includes('Ảnh đối chiếu vượt 20 MB; một số khung chỉ giữ phần chữ.'))
-          this.warnings.push('Ảnh đối chiếu vượt 20 MB; một số khung chỉ giữ phần chữ.');
+        if (!this.warnings.includes(t('Ảnh đối chiếu vượt 20 MB; một số khung chỉ giữ phần chữ.')))
+          this.warnings.push(t('Ảnh đối chiếu vượt 20 MB; một số khung chỉ giữ phần chữ.'));
         return undefined;
       }
       const meta: SourceAsset = {

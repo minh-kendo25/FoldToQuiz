@@ -1,3 +1,4 @@
+import { t } from '../shared/i18n.js';
 import { createContext, useContext, useEffect, useRef, useState } from 'react';
 import type { SourceAsset, Question } from '../shared/model';
 export const AssetContext = createContext<Record<string, SourceAsset>>({});
@@ -45,12 +46,14 @@ function AssetImage({ asset }: { asset: SourceAsset }) {
   }, [zoom]);
   return (
     <figure className="source-image" ref={ref}>
-      <figcaption>{asset.kind === 'question' ? 'Ảnh câu hỏi' : 'Đáp án trong tài liệu'}</figcaption>
+      <figcaption>
+        {asset.kind === 'question' ? t('Ảnh câu hỏi') : t('Đáp án trong tài liệu')}
+      </figcaption>
       {src === undefined ? (
-        <span className="muted">Đang tải ảnh gốc…</span>
+        <span className="muted">{t('Đang tải ảnh gốc…')}</span>
       ) : src === null ? (
         <span className="text-amber">
-          Không tìm thấy ảnh nguồn. Hãy nhập lại tài liệu để đối chiếu.
+          {t('Không tìm thấy ảnh nguồn. Hãy nhập lại tài liệu để đối chiếu.')}
         </span>
       ) : (
         <>
@@ -60,12 +63,12 @@ function AssetImage({ asset }: { asset: SourceAsset }) {
             height={asset.height}
             alt={
               asset.kind === 'question'
-                ? 'Khung câu hỏi gốc'
-                : 'Vùng đáp án và lời giải trong tài liệu gốc'
+                ? t('Khung câu hỏi gốc')
+                : t('Vùng đáp án và lời giải trong tài liệu gốc')
             }
           />
           <button className="button ghost" onClick={() => setZoom(true)}>
-            Phóng to ảnh
+            {t('Phóng to ảnh')}
           </button>
         </>
       )}
@@ -88,9 +91,9 @@ function AssetImage({ asset }: { asset: SourceAsset }) {
               setZoom(false);
             }}
           >
-            Đóng ảnh
+            {t('Đóng ảnh')}
           </button>
-          <img src={src} alt="Ảnh nguồn phóng to" />
+          <img src={src} alt={t('Ảnh nguồn phóng to')} />
         </dialog>
       )}
     </figure>
@@ -122,7 +125,7 @@ export function QuestionImage({ question }: { question: Question }) {
   return (
     <div className="question-image">
       <button className="button ghost" aria-expanded={open} onClick={() => setOpen(!open)}>
-        {open ? 'Ẩn ảnh câu hỏi' : 'Xem ảnh câu hỏi gốc'}
+        {open ? t('Ẩn ảnh câu hỏi') : t('Xem ảnh câu hỏi gốc')}
       </button>
       {open && <SourceImages ids={question.sourceAssetIds} kind="question" />}
     </div>

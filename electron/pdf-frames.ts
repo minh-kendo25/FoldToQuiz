@@ -1,3 +1,4 @@
+import { t } from '../shared/i18n.js';
 import { createCanvas, ImageData, type Canvas } from '@napi-rs/canvas';
 import type { PDFPageProxy, PDFOperatorList } from 'pdfjs-dist/types/src/display/api.js';
 import { multiply, pdfText } from './pdf-text.js';
@@ -137,8 +138,8 @@ export class PdfFrames {
     this.options.signal?.throwIfAborted();
     const label =
       pending.first === pending.last
-        ? `Trang ${pending.first} · khung ${++this.count}`
-        : `Trang ${pending.first}–${pending.last} · khung ${++this.count}`;
+        ? t('Trang {0} · khung {1}', pending.first, ++this.count)
+        : t('Trang {0}–{1} · khung {2}', pending.first, pending.last, ++this.count);
     const id = await this.assets.capture(pending.canvas, label, 'question');
     const scale = Math.min(
       2,
@@ -259,7 +260,7 @@ export class PdfFrames {
       old.joined = true;
       if (!old.warnings.length)
         old.warnings.push(
-          'Khung ảnh được nối qua trang; hãy đối chiếu đủ đầu câu và các lựa chọn.',
+          t('Khung ảnh được nối qua trang; hãy đối chiếu đủ đầu câu và các lựa chọn.'),
         );
       return;
     }
@@ -274,7 +275,9 @@ export class PdfFrames {
       captionLabels: [],
       captionIds: [],
       joined: false,
-      warnings: picture.rotated ? ['Khung có phép xoay; cần kiểm tra hướng đọc và phần ghép.'] : [],
+      warnings: picture.rotated
+        ? [t('Khung có phép xoay; cần kiểm tra hướng đọc và phần ghép.')]
+        : [],
       native: picture.native,
     };
   }
@@ -403,7 +406,9 @@ export class PdfFrames {
           continue;
         const source = pixels(image);
         if (!source) {
-          this.warnings.push(`Trang ${number}: ảnh không lấy được dữ liệu gốc; cần đối chiếu.`);
+          this.warnings.push(
+            t('Trang {0}: ảnh không lấy được dữ liệu gốc; cần đối chiếu.', number),
+          );
           continue;
         }
         const inside = native.filter(
@@ -504,13 +509,13 @@ export class PdfFrames {
     const captionRows = this.pending ? (start < 0 ? rows : rows.slice(0, start)) : [];
     if (this.pending && captionRows.length) {
       this.pending.caption.push(layoutText(captionRows));
-      this.pending.captionLabels.push(`Trang ${page}`);
+      this.pending.captionLabels.push(t('Trang {0}', page));
       await this.captureCaption(canvas, scale, captionRows, page);
     }
     if (!this.pending || start >= 0) {
       await this.flush();
       const text = layoutText(start >= 0 ? rows.slice(start) : rows);
-      if (text.trim()) this.units.push({ label: `Trang ${page}`, text });
+      if (text.trim()) this.units.push({ label: t('Trang {0}', page), text });
     }
   }
   private async captureCaption(canvas: Canvas, scale: number, rows: LayoutLine[], page: number) {
@@ -530,7 +535,11 @@ export class PdfFrames {
     crop
       .getContext('2d')
       .drawImage(canvas, x, y, right - x, bottom - y, 0, 0, crop.width, crop.height);
-    const id = await this.assets.capture(crop, `Trang ${page} · vùng chữ cạnh ảnh`, 'evidence');
+    const id = await this.assets.capture(
+      crop,
+      t('Trang {0} · vùng chữ cạnh ảnh', page),
+      'evidence',
+    );
     if (id) this.pending.captionIds.push(id);
   }
   async finish() {

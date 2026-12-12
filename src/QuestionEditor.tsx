@@ -1,3 +1,4 @@
+import { t } from '../shared/i18n.js';
 import type { OfflineQuestion } from '../shared/model';
 import { correctAnswers, multiple } from '../shared/answers';
 import { expectedAnswers } from '../shared/source-answers';
@@ -30,7 +31,7 @@ export function QuestionEditor({
   return (
     <div className="question-editor">
       <label className="field">
-        Nội dung câu {index + 1}
+        {t('Nội dung câu')} {index + 1}
         <textarea
           rows={3}
           maxLength={5000}
@@ -41,9 +42,9 @@ export function QuestionEditor({
       </label>
       {q.context && (
         <details className="editor-detail">
-          <summary>Hướng dẫn của phần này</summary>
+          <summary>{t('Hướng dẫn của phần này')}</summary>
           <textarea
-            aria-label="Hướng dẫn / ngữ cảnh"
+            aria-label={t('Hướng dẫn / ngữ cảnh')}
             rows={3}
             value={q.context}
             maxLength={2000}
@@ -53,10 +54,10 @@ export function QuestionEditor({
         </details>
       )}
       <div className="choice-heading">
-        <strong>Lựa chọn và đáp án đúng</strong>
+        <strong>{t('Lựa chọn và đáp án đúng')}</strong>
         <div className="compact-controls">
           <select
-            aria-label={`Kiểu câu ${index + 1}`}
+            aria-label={t('Kiểu câu {0}', index + 1)}
             value={multi ? 'multiple' : 'single'}
             disabled={disabled}
             onChange={(e) =>
@@ -67,11 +68,11 @@ export function QuestionEditor({
               })
             }
           >
-            <option value="single">Chọn một</option>
-            <option value="multiple">Chọn nhiều</option>
+            <option value="single">{t('Chọn một')}</option>
+            <option value="multiple">{t('Chọn nhiều')}</option>
           </select>
           <select
-            aria-label={`Số lựa chọn câu ${index + 1}`}
+            aria-label={t('Số lựa chọn câu {0}', index + 1)}
             value={q.options.length}
             disabled={disabled}
             onChange={(e) => {
@@ -87,14 +88,14 @@ export function QuestionEditor({
           >
             {[2, 3, 4, 5, 6, 7, 8].map((n) => (
               <option key={n} value={n}>
-                {n} lựa chọn
+                {n} {t('lựa chọn')}
               </option>
             ))}
           </select>
         </div>
       </div>
       <p className="field-help">
-        Đánh dấu ô bên trái để chọn đáp án đúng. Có thể sửa chữ trực tiếp.
+        {t('Đánh dấu ô bên trái để chọn đáp án đúng. Có thể sửa chữ trực tiếp.')}
       </p>
       <div className="choice-edit-list">
         {q.options.map((option, i) => (
@@ -103,7 +104,7 @@ export function QuestionEditor({
               <input
                 type={multi ? 'checkbox' : 'radio'}
                 name={'answer-' + q.id}
-                aria-label={`Đáp án đúng câu ${index + 1} ${letters[i]}`}
+                aria-label={t('Đáp án đúng câu {0} {1}', index + 1, letters[i])}
                 disabled={disabled}
                 checked={values.includes(i)}
                 onChange={() =>
@@ -119,7 +120,7 @@ export function QuestionEditor({
               <span>{letters[i]}</span>
             </label>
             <textarea
-              aria-label={`Lựa chọn ${letters[i]}`}
+              aria-label={t('Lựa chọn {0}', letters[i])}
               rows={option.length > 100 ? 3 : option.length > 45 ? 2 : 1}
               value={option}
               maxLength={2000}
@@ -133,7 +134,7 @@ export function QuestionEditor({
       </div>
       {expected && values.length !== expected && (
         <p className="inline-warning">
-          Đề yêu cầu {expected} đáp án; hiện chọn {values.length}.
+          {t('Đề yêu cầu')} {expected} {t('đáp án; hiện chọn')} {values.length}.
         </p>
       )}
       {!!q.proposedAnswerIndexes?.length && q.answerIndex === null && (
@@ -149,13 +150,13 @@ export function QuestionEditor({
             })
           }
         >
-          Xác nhận gợi ý: {q.proposedAnswerIndexes.map((i) => letters[i]).join(', ')}
+          {t('Xác nhận gợi ý:')} {q.proposedAnswerIndexes.map((i) => letters[i]).join(', ')}
         </Button>
       )}
       <details className="editor-detail">
-        <summary>Lời giải / giải thích</summary>
+        <summary>{t('Lời giải / giải thích')}</summary>
         <textarea
-          aria-label="Lời giải"
+          aria-label={t('Lời giải')}
           rows={4}
           value={q.explanation}
           maxLength={8000}

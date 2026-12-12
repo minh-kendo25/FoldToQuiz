@@ -118,6 +118,7 @@ summary::-webkit-details-marker {
   min-height: 100vh;
 }
 .sidebar {
+  overflow-y: auto;
   width: 204px;
   position: fixed;
   inset: 0 auto 0 0;
@@ -191,6 +192,55 @@ summary::-webkit-details-marker {
 .sidebar-bottom {
   margin-top: auto;
   padding-top: 24px;
+}
+.language-switch {
+  display: flex;
+  gap: 2px;
+  padding: 3px;
+  margin: 0 4px 12px;
+  background: #eef1f7;
+  border-radius: 9px;
+}
+.language-switch button {
+  flex: 1;
+  padding: 7px 2px;
+  color: #55637b;
+  font-size: 12px;
+  font-weight: 600;
+  background: transparent;
+  border: 0;
+  border-radius: 6px;
+}
+.language-switch button:hover {
+  color: var(--accent);
+}
+.language-switch button[aria-pressed='true'] {
+  color: #2649c1;
+  background: white;
+  box-shadow: 0 1px 4px #2034571c;
+}
+.language-switch b {
+  display: none;
+}
+@media (max-width: 1000px) {
+  .language-switch {
+    flex-direction: column;
+    margin: 0 2px 8px;
+  }
+  .language-switch span {
+    display: none;
+  }
+  .language-switch b {
+    display: inline;
+  }
+}
+@media (max-height: 710px) {
+  .sidebar-bottom {
+    padding-top: 8px;
+  }
+  .workspace-label {
+    margin-top: 18px;
+  }
 }
 .update-button.update-highlight {
   color: #2448bc;

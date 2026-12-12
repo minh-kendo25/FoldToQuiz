@@ -1,3 +1,4 @@
+import { t } from '../shared/i18n.js';
 import { readFile, writeFile, rename, mkdir } from 'node:fs/promises';
 import path from 'node:path';
 import { z } from 'zod';
@@ -38,7 +39,7 @@ export class Store {
       throw e;
     }
     const raw = JSON.parse(text);
-    if (![1, 2].includes(raw.version)) throw new Error('Phiên bản thư viện chưa được hỗ trợ.');
+    if (![1, 2].includes(raw.version)) throw new Error(t('Phiên bản thư viện chưa được hỗ trợ.'));
     this.data = {
       version: 2,
       decks: z.array(deckSchema).parse(raw.decks),
@@ -60,7 +61,7 @@ export class Store {
     };
     if (this.data.job?.status === 'running') {
       this.data.job.status = 'paused';
-      this.data.job.message = 'Phiên tạo đề trước đã tạm dừng. Bạn có thể tiếp tục.';
+      this.data.job.message = t('Phiên tạo đề trước đã tạm dừng. Bạn có thể tiếp tục.');
     }
     if (raw.version === 1) {
       try {

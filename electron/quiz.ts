@@ -1,3 +1,4 @@
+import { t } from '../shared/i18n.js';
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { questionSchema, type Question, type SourceUnit } from '../shared/model.js';
@@ -34,7 +35,7 @@ export function validateGenerated(value: unknown, units: SourceUnit[], max: numb
         ...q,
         selectionMode: q.answerIndexes && q.answerIndexes.length > 1 ? 'multiple' : 'single',
         id: randomUUID(),
-        sourceLabel: source?.label ?? picture?.label ?? 'Chưa xác minh nguồn',
+        sourceLabel: source?.label ?? picture?.label ?? t('Chưa xác minh nguồn'),
         sourceAssetIds: picture?.frame?.assetIds,
         sourceQuote: source ? q.sourceQuote : '',
         needsReview:
@@ -44,7 +45,7 @@ export function validateGenerated(value: unknown, units: SourceUnit[], max: numb
     if (questions.length === max) break;
   }
   if (!questions.length)
-    throw new Error('AI chưa trả về câu hỏi hợp lệ. Hãy thử lại hoặc chọn phần tài liệu khác.');
+    throw new Error(t('AI chưa trả về câu hỏi hợp lệ. Hãy thử lại hoặc chọn phần tài liệu khác.'));
   return questions;
 }
 export const responseSchema = {
@@ -72,65 +73,68 @@ export const responseSchema = {
 export function demoDeck() {
   return {
     id: randomUUID(),
-    title: 'Khởi động cùng FoldToQuiz',
+    title: t('Khởi động cùng FoldToQuiz'),
     createdAt: new Date().toISOString(),
-    fileName: 'Bộ đề mẫu',
+    fileName: t('Bộ đề mẫu'),
     results: {},
     session: null,
     isDemo: true,
     questions: [
       {
-        text: 'Khi ôn tập, cách nào giúp bạn phát hiện phần kiến thức chưa nắm vững?',
+        text: t('Khi ôn tập, cách nào giúp bạn phát hiện phần kiến thức chưa nắm vững?'),
         options: [
-          'Chỉ đọc lại tiêu đề',
-          'Tự trả lời câu hỏi rồi kiểm tra đáp án',
-          'Bỏ qua câu khó',
-          'Chỉ nhìn đáp án đúng',
+          t('Chỉ đọc lại tiêu đề'),
+          t('Tự trả lời câu hỏi rồi kiểm tra đáp án'),
+          t('Bỏ qua câu khó'),
+          t('Chỉ nhìn đáp án đúng'),
         ],
         answerIndex: 1,
-        explanation:
+        explanation: t(
           'Tự trả lời trước khi xem đáp án giúp bạn nhận ra phần đã nhớ và phần cần ôn lại.',
+        ),
       },
       {
-        text: 'Bạn vừa trả lời sai một câu. Bước tiếp theo hữu ích nhất là gì?',
+        text: t('Bạn vừa trả lời sai một câu. Bước tiếp theo hữu ích nhất là gì?'),
         options: [
-          'Xem giải thích và đối chiếu tài liệu',
-          'Xóa câu hỏi ngay',
-          'Ghi nhớ vị trí nút đáp án',
-          'Bỏ hẳn chủ đề đó',
+          t('Xem giải thích và đối chiếu tài liệu'),
+          t('Xóa câu hỏi ngay'),
+          t('Ghi nhớ vị trí nút đáp án'),
+          t('Bỏ hẳn chủ đề đó'),
         ],
         answerIndex: 0,
-        explanation: 'Đối chiếu lời giải với tài liệu giúp hiểu nguyên nhân trả lời sai.',
+        explanation: t('Đối chiếu lời giải với tài liệu giúp hiểu nguyên nhân trả lời sai.'),
       },
       {
-        text: 'Sau khi bộ đề đã được tạo và lưu, bạn có thể làm gì khi không có mạng?',
+        text: t('Sau khi bộ đề đã được tạo và lưu, bạn có thể làm gì khi không có mạng?'),
         options: [
-          'Tạo câu mới bằng Gemini',
-          'Kiểm tra khóa API Gemini',
-          'Luyện tập và chấm bài đã lưu',
-          'Tải model mới',
+          t('Tạo câu mới bằng Gemini'),
+          t('Kiểm tra khóa API Gemini'),
+          t('Luyện tập và chấm bài đã lưu'),
+          t('Tải model mới'),
         ],
         answerIndex: 2,
-        explanation:
+        explanation: t(
           'Làm bài, chấm điểm và lưu tiến độ đều chạy trên máy. Tạo đề bằng Gemini cần kết nối mạng.',
+        ),
       },
       {
-        text: 'Đáp án do AI tạo nên được sử dụng như thế nào?',
+        text: t('Đáp án do AI tạo nên được sử dụng như thế nào?'),
         options: [
-          'Luôn coi là chính xác tuyệt đối',
-          'Không cần đọc câu hỏi',
-          'Chỉ dựa vào màu xanh trên màn hình',
-          'Kiểm tra lại với tài liệu khi có nghi ngờ',
+          t('Luôn coi là chính xác tuyệt đối'),
+          t('Không cần đọc câu hỏi'),
+          t('Chỉ dựa vào màu xanh trên màn hình'),
+          t('Kiểm tra lại với tài liệu khi có nghi ngờ'),
         ],
         answerIndex: 3,
-        explanation:
+        explanation: t(
           'AI có thể tạo đáp án sai. Bạn có thể xem trích đoạn nguồn và sửa câu hỏi trước khi học.',
+        ),
       },
     ].map((q) => ({
       ...q,
       id: randomUUID(),
-      sourceLabel: 'Hướng dẫn FoldToQuiz',
-      sourceQuote: 'Bộ câu hỏi minh họa được viết sẵn để bạn thử giao diện.',
+      sourceLabel: t('Hướng dẫn FoldToQuiz'),
+      sourceQuote: t('Bộ câu hỏi minh họa được viết sẵn để bạn thử giao diện.'),
       needsReview: false,
     })),
   };

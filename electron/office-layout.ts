@@ -1,3 +1,4 @@
+import { t } from '../shared/i18n.js';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
 import type AdmZip from 'adm-zip';
@@ -132,7 +133,7 @@ function walkWord(
       } else if (tag === 'w:commentRangeEnd' || tag === 'w:commentReference') {
         const id = node[':@']?.['@_w:id'];
         if (comments.has(id) && !emitted.has(id)) {
-          parts.push({ text: '\n' + comments.get(id) + '\n', label: `Chú thích Word ${id}` });
+          parts.push({ text: '\n' + comments.get(id) + '\n', label: t('Chú thích Word {0}', id) });
           emitted.add(id);
         }
       } else if (Array.isArray(children)) {
@@ -266,7 +267,11 @@ export async function readOffice(
       const entry = zip.getEntry(part.image);
       if (!entry || !/\.(?:png|jpe?g|bmp|tiff?|webp)$/i.test(part.image)) {
         warnings.push(
-          `${label}: ảnh không được hỗ trợ hoặc thiếu dữ liệu (${path.posix.basename(part.image)}).`,
+          t(
+            '{0}: ảnh không được hỗ trợ hoặc thiếu dữ liệu ({1}).',
+            label,
+            path.posix.basename(part.image),
+          ),
         );
         continue;
       }
@@ -279,7 +284,7 @@ export async function readOffice(
           cache.set(hash, result);
         } catch (error) {
           if (signal?.aborted || (error as Error).message.includes('tối đa 80')) throw error;
-          warnings.push(`${label}: không đọc được ảnh ${path.posix.basename(part.image)}.`);
+          warnings.push(t('{0}: không đọc được ảnh {1}.', label, path.posix.basename(part.image)));
           continue;
         }
       }
@@ -293,10 +298,15 @@ export async function readOffice(
           text: result.text,
           confidence: result.confidence,
           emphasis: result.emphasis,
-          label: `${label} · OCR ${path.posix.basename(part.image)} · vị trí ${resolved.length + 1}`,
+          label: t(
+            '{0} · OCR {1} · vị trí {2}',
+            label,
+            path.posix.basename(part.image),
+            resolved.length + 1,
+          ),
           frame: {
             id: `${label}-image-${resolved.length + 1}`,
-            label: `${label} · ảnh ${resolved.length + 1}`,
+            label: t('{0} · ảnh {1}', label, resolved.length + 1),
             assetIds: imageId ? [imageId] : [],
             caption: '',
             captionLabel: label,
@@ -305,7 +315,11 @@ export async function readOffice(
         });
       else
         warnings.push(
-          `${label}: ảnh ${path.posix.basename(part.image)} không đọc được chữ. Nội dung hình vẽ cần đối chiếu bản gốc.`,
+          t(
+            '{0}: ảnh {1} không đọc được chữ. Nội dung hình vẽ cần đối chiếu bản gốc.',
+            label,
+            path.posix.basename(part.image),
+          ),
         );
     }
     const orderedParts =
@@ -368,7 +382,7 @@ export async function readOffice(
         comments,
         new Set(),
       );
-      await consume(parts, 'Word · nội dung theo thứ tự');
+      await consume(parts, t('Word · nội dung theo thứ tự'));
     }
   } else {
     const presentation = zip.getEntry('ppt/presentation.xml');
@@ -416,15 +430,20 @@ export async function readOffice(
     );
   if (orphanImages.length && !referenced.size && !units.length) {
     warnings.push(
-      'Không có vị trí ảnh trong cấu trúc Office. Đọc ảnh riêng; không tự ghép với đáp án ngoài ảnh.',
+      t(
+        'Không có vị trí ảnh trong cấu trúc Office. Đọc ảnh riêng; không tự ghép với đáp án ngoài ảnh.',
+      ),
     );
     await consume(
       orphanImages.map((e) => ({ image: e.entryName })),
-      `${ext === '.docx' ? 'Word' : 'PowerPoint'} · ảnh không có vị trí`,
+      t('{0} · ảnh không có vị trí', ext === '.docx' ? 'Word' : 'PowerPoint'),
     );
   } else if (orphanImages.length)
     warnings.push(
-      `Có ${orphanImages.length} ảnh không xác định được vị trí; không tự chèn vào cuối đề để tránh ghép nhầm đáp án.`,
+      t(
+        'Có {0} ảnh không xác định được vị trí; không tự chèn vào cuối đề để tránh ghép nhầm đáp án.',
+        orphanImages.length,
+      ),
     );
   const associated: SourceUnit[] = [];
   let current: SourceFrame | undefined;

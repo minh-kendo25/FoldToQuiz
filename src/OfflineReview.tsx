@@ -1,3 +1,4 @@
+import { t } from '../shared/i18n.js';
 import { useEffect, useRef, useState } from 'react';
 import {
   ArrowLeft,
@@ -98,25 +99,25 @@ export function OfflineReview({
     });
   }
   return (
-    <section ref={root} className="offline-review" aria-label="Kết quả đọc đề">
+    <section ref={root} className="offline-review" aria-label={t('Kết quả đọc đề')}>
       <div className="review-heading">
         <div>
-          <span className="eyebrow">KIỂM TRA TRƯỚC KHI LƯU</span>
+          <span className="eyebrow">{t('KIỂM TRA TRƯỚC KHI LƯU')}</span>
           <h2>
             {draft.questions.length
-              ? `Đã nhận ${draft.questions.length} câu hỏi`
-              : 'Chưa nhận được câu hỏi'}
+              ? t('Đã nhận {0} câu hỏi', draft.questions.length)
+              : t('Chưa nhận được câu hỏi')}
           </h2>
           <p>
             {draft.questions.length
-              ? `${draft.questions.length - missing.length} câu có đáp án · ${title}`
-              : 'Xem các khung ảnh hoặc sửa văn bản đã đọc để tiếp tục.'}
+              ? t('{0} câu có đáp án · {1}', draft.questions.length - missing.length, title)
+              : t('Xem các khung ảnh hoặc sửa văn bản đã đọc để tiếp tục.')}
           </p>
         </div>
         <div className="review-tools">
           <Button variant="ghost" disabled={!!busy} onClick={onEditSource}>
             <FileText size={16} />
-            Sửa chữ OCR
+            {t('Sửa chữ OCR')}
           </Button>
           {(!draft.questions.length ||
             missing.length > 0 ||
@@ -128,18 +129,18 @@ export function OfflineReview({
               disabled={!!busy}
               onClick={onUseAI}
             >
-              <Sparkles size={16} /> Thử nhận dạng bằng AI
+              <Sparkles size={16} /> {t('Thử nhận dạng bằng AI')}
             </Button>
           )}
         </div>
       </div>
-      <div className="review-tabs" role="group" aria-label="Lọc câu hỏi">
+      <div className="review-tabs" role="group" aria-label={t('Lọc câu hỏi')}>
         <button
           className={filter === 'all' ? 'active' : ''}
           aria-pressed={filter === 'all'}
           onClick={() => tab('all')}
         >
-          Tất cả <span>{draft.questions.length}</span>
+          {t('Tất cả')} <span>{draft.questions.length}</span>
         </button>
         <button
           className={filter === 'missing' ? 'active' : ''}
@@ -147,7 +148,7 @@ export function OfflineReview({
           onClick={() => tab('missing')}
         >
           <AlertCircle size={15} />
-          Cần bổ sung{' '}
+          {t('Cần bổ sung')}{' '}
           <span>{draft.questions.filter((q) => needsAnswer(q) || incomplete(q)).length}</span>
         </button>
         <button
@@ -156,13 +157,14 @@ export function OfflineReview({
           onClick={() => tab('frames')}
         >
           <Image size={15} />
-          Khung cần xem lại <span>{frames.length}</span>
+          {t('Khung cần xem lại')} <span>{frames.length}</span>
         </button>
       </div>
       {draft.report.expected && draft.report.expected !== draft.questions.length && (
         <div className="notice warning">
-          Tài liệu ghi {draft.report.expected} câu, hiện nhận được {draft.questions.length}. Hãy
-          kiểm tra phần còn thiếu.
+          {t('Tài liệu ghi')} {draft.report.expected} {t('câu, hiện nhận được')}{' '}
+          {draft.questions.length}
+          {t('. Hãy kiểm tra phần còn thiếu.')}
         </div>
       )}
       {filter === 'frames' ? (
@@ -170,10 +172,14 @@ export function OfflineReview({
           <div className="section-heading">
             <div>
               <h3>
-                {frames.length ? 'Đây có phải câu hỏi bị bỏ sót?' : 'Không còn khung cần xem lại'}
+                {frames.length
+                  ? t('Đây có phải câu hỏi bị bỏ sót?')
+                  : t('Không còn khung cần xem lại')}
               </h3>
               <p className="muted">
-                Ảnh logo hoặc quảng cáo có thể bỏ qua. Câu chưa đọc được có thể thêm thủ công.
+                {t(
+                  'Ảnh logo hoặc quảng cáo có thể bỏ qua. Câu chưa đọc được có thể thêm thủ công.',
+                )}
               </p>
             </div>
           </div>
@@ -186,8 +192,8 @@ export function OfflineReview({
                 </div>
                 <SourceImages ids={frame.assetIds} />
                 <details className="editor-detail">
-                  <summary>Chữ đã đọc</summary>
-                  <pre className="frame-ocr">{frame.text || 'Chưa nhận được chữ.'}</pre>
+                  <summary>{t('Chữ đã đọc')}</summary>
+                  <pre className="frame-ocr">{frame.text || t('Chưa nhận được chữ.')}</pre>
                 </details>
                 <div className="button-row">
                   <Button
@@ -212,7 +218,7 @@ export function OfflineReview({
                             needsReview: true,
                             sourceAssetIds: frame.assetIds,
                             showSourceImage: true,
-                            importWarnings: ['Câu thêm thủ công từ ảnh gốc.'],
+                            importWarnings: [t('Câu thêm thủ công từ ảnh gốc.')],
                           },
                         ],
                         report: {
@@ -225,10 +231,10 @@ export function OfflineReview({
                       setQuery('');
                     }}
                   >
-                    Thêm thành câu hỏi
+                    {t('Thêm thành câu hỏi')}
                   </Button>
                   <Button variant="ghost" disabled={!!busy} onClick={() => removeFrame(frame.id)}>
-                    Bỏ qua
+                    {t('Bỏ qua')}
                   </Button>
                 </div>
               </article>
@@ -241,7 +247,7 @@ export function OfflineReview({
                 checked={framesChecked}
                 onChange={(e) => setFramesChecked(e.target.checked)}
               />
-              Tôi đã xem các khung chưa nhận và xác nhận bỏ qua chúng
+              {t('Tôi đã xem các khung chưa nhận và xác nhận bỏ qua chúng')}
             </label>
           )}
         </div>
@@ -251,8 +257,8 @@ export function OfflineReview({
             <label className="search">
               <Search size={16} />
               <input
-                aria-label="Tìm câu trong bản nhập"
-                placeholder="Tìm câu…"
+                aria-label={t('Tìm câu trong bản nhập')}
+                placeholder={t('Tìm câu…')}
                 value={query}
                 onChange={(e) => {
                   const value = e.target.value;
@@ -269,7 +275,7 @@ export function OfflineReview({
                 }}
               />
             </label>
-            <nav aria-label="Danh sách câu đã nhận">
+            <nav aria-label={t('Danh sách câu đã nhận')}>
               {visible.map((item) => {
                 const n = draft.questions.indexOf(item),
                   problem = needsAnswer(item) || incomplete(item);
@@ -278,14 +284,16 @@ export function OfflineReview({
                     key={item.id}
                     className={`review-question-link ${q?.id === item.id ? 'active' : ''}`}
                     aria-current={q?.id === item.id ? 'true' : undefined}
-                    aria-label={`Câu ${n + 1}: ${item.text || 'Chưa có nội dung'}`}
+                    aria-label={t('Câu {0}: {1}', n + 1, item.text || t('Chưa có nội dung'))}
                     title={item.text}
                     onClick={() => setSelected(item.id)}
                   >
                     <span className={`review-index ${problem ? 'pending' : ''}`}>{n + 1}</span>
                     <span>
-                      {item.text || 'Câu chưa có nội dung'}
-                      <small>{problem ? 'Cần bổ sung' : item.sourceLabel || 'Có đáp án'}</small>
+                      {item.text || t('Câu chưa có nội dung')}
+                      <small>
+                        {problem ? t('Cần bổ sung') : item.sourceLabel || t('Có đáp án')}
+                      </small>
                     </span>
                     {problem && <span className="pending-dot" />}
                   </button>
@@ -294,7 +302,9 @@ export function OfflineReview({
             </nav>
             {!visible.length && (
               <p className="muted nav-empty">
-                {filter === 'missing' ? 'Đã bổ sung đủ câu hỏi.' : 'Không tìm thấy câu phù hợp.'}
+                {filter === 'missing'
+                  ? t('Đã bổ sung đủ câu hỏi.')
+                  : t('Không tìm thấy câu phù hợp.')}
               </p>
             )}
           </aside>
@@ -304,10 +314,10 @@ export function OfflineReview({
                 <div className="review-current-heading">
                   <div>
                     <strong>
-                      Câu {index + 1} <span>/ {draft.questions.length}</span>
+                      {t('Câu')} {index + 1} <span>/ {draft.questions.length}</span>
                     </strong>
                     <span className={`review-status ${needsAnswer(q) ? 'pending' : 'ready'}`}>
-                      {needsAnswer(q) ? 'Thiếu đáp án' : 'Đã có đáp án'}
+                      {needsAnswer(q) ? t('Thiếu đáp án') : t('Đã có đáp án')}
                     </span>
                   </div>
                   <div className="button-row">
@@ -318,12 +328,12 @@ export function OfflineReview({
                         onClick={() => setShowOriginal(!showOriginal)}
                       >
                         <Image size={15} />
-                        {showOriginal ? 'Ẩn bản gốc' : 'Xem bản gốc'}
+                        {showOriginal ? t('Ẩn bản gốc') : t('Xem bản gốc')}
                       </Button>
                     )}
                     <Button
                       variant="ghost"
-                      aria-label={`Bỏ câu ${index + 1}`}
+                      aria-label={t('Bỏ câu {0}', index + 1)}
                       disabled={!!busy}
                       onClick={() => {
                         const next = draft.questions[index + 1] ?? draft.questions[index - 1];
@@ -354,7 +364,7 @@ export function OfflineReview({
                       <details className="editor-detail review-reading-notes">
                         <summary>
                           <AlertCircle size={15} />
-                          Lưu ý khi đọc câu này
+                          {t('Lưu ý khi đọc câu này')}
                         </summary>
                         {q.importWarnings.map((w, i) => (
                           <p key={i}>{w}</p>
@@ -364,7 +374,7 @@ export function OfflineReview({
                     <details className="source-box">
                       <summary>
                         <FileText size={15} />
-                        Văn bản và vị trí đáp án
+                        {t('Văn bản và vị trí đáp án')}
                         <ChevronDown size={14} />
                       </summary>
                       {q.answerEvidence && (
@@ -374,14 +384,14 @@ export function OfflineReview({
                           {q.answerEvidence.text}
                         </p>
                       )}
-                      <blockquote>{q.sourceQuote || 'Chưa có trích đoạn nguồn.'}</blockquote>
+                      <blockquote>{q.sourceQuote || t('Chưa có trích đoạn nguồn.')}</blockquote>
                     </details>
                   </div>
                   {showOriginal && !!q.sourceAssetIds?.length && (
                     <aside className="review-original">
                       <div>
                         <Image size={16} />
-                        <strong>Bản gốc</strong>
+                        <strong>{t('Bản gốc')}</strong>
                         <span>{q.sourceLabel}</span>
                       </div>
                       <SourceImages ids={q.sourceAssetIds} />
@@ -395,7 +405,7 @@ export function OfflineReview({
                     onClick={() => previous && setSelected(previous.id)}
                   >
                     <ArrowLeft size={16} />
-                    Câu trước
+                    {t('Câu trước')}
                   </Button>
                   <span>
                     {index + 1} / {draft.questions.length}
@@ -405,7 +415,7 @@ export function OfflineReview({
                     disabled={!next || !!busy}
                     onClick={() => next && setSelected(next.id)}
                   >
-                    Câu tiếp
+                    {t('Câu tiếp')}
                     <ArrowRight size={16} />
                   </Button>
                 </div>
@@ -413,11 +423,11 @@ export function OfflineReview({
             ) : (
               <div className="empty">
                 <CheckCircle2 size={28} />
-                <h3>{draft.questions.length ? 'Không có câu phù hợp' : 'Chưa có câu hỏi'}</h3>
+                <h3>{draft.questions.length ? t('Không có câu phù hợp') : t('Chưa có câu hỏi')}</h3>
                 <p>
                   {draft.questions.length
-                    ? 'Thử bộ lọc hoặc từ khóa khác.'
-                    : 'Mở “Khung cần xem lại” để thêm câu từ ảnh, hoặc sửa chữ OCR.'}
+                    ? t('Thử bộ lọc hoặc từ khóa khác.')
+                    : t('Mở “Khung cần xem lại” để thêm câu từ ảnh, hoặc sửa chữ OCR.')}
                 </p>
               </div>
             )}
@@ -426,10 +436,12 @@ export function OfflineReview({
       )}
       {!!draft.report.skipped.length && (
         <details className="editor-detail skipped-review">
-          <summary>{draft.report.skipped.length} câu chưa tách đủ nội dung</summary>
+          <summary>
+            {draft.report.skipped.length} {t('câu chưa tách đủ nội dung')}
+          </summary>
           {draft.report.skipped.map((s, i) => (
             <p key={i}>
-              Câu {s.number}: {s.reason}
+              {t('Câu')} {s.number}: {s.reason}
             </p>
           ))}
         </details>
@@ -443,33 +455,35 @@ export function OfflineReview({
                 checked={confirmed}
                 onChange={(e) => setConfirmed(e.target.checked)}
               />
-              Tôi đã đối chiếu câu hỏi và đáp án với tài liệu gốc
+              {t('Tôi đã đối chiếu câu hỏi và đáp án với tài liệu gốc')}
             </label>
             {!title.trim() ? (
               <button
                 className="text-action warning-link"
                 onClick={() => document.getElementById('deck-title-input')?.focus()}
               >
-                Đặt tên bộ đề trước khi lưu
+                {t('Đặt tên bộ đề trước khi lưu')}
                 <ArrowRight size={13} />
               </button>
             ) : firstProblem ? (
               <button className="text-action warning-link" onClick={() => tab('missing')}>
-                Cần bổ sung {draft.questions.filter((q) => needsAnswer(q) || incomplete(q)).length}{' '}
-                câu · Xem ngay
+                {t(
+                  'Cần bổ sung {0} câu · Xem ngay',
+                  draft.questions.filter((q) => needsAnswer(q) || incomplete(q)).length,
+                )}
                 <ArrowRight size={13} />
               </button>
             ) : frames.length && !framesChecked ? (
               <button className="text-action warning-link" onClick={() => tab('frames')}>
-                Còn {frames.length} khung cần xác nhận · Xem ngay
+                {t('Còn')} {frames.length} {t('khung cần xác nhận · Xem ngay')}
                 <ArrowRight size={13} />
               </button>
             ) : (
               <span className="save-hint">
                 <CheckCircle2 size={14} />
                 {confirmed
-                  ? 'Sẵn sàng lưu và bắt đầu ôn'
-                  : 'Đánh dấu xác nhận sau khi đối chiếu để lưu'}
+                  ? t('Sẵn sàng lưu và bắt đầu ôn')
+                  : t('Đánh dấu xác nhận sau khi đối chiếu để lưu')}
               </span>
             )}
           </div>
@@ -486,7 +500,7 @@ export function OfflineReview({
             }
           >
             <Check size={17} />
-            Lưu bộ đề
+            {t('Lưu bộ đề')}
           </Button>
         </footer>
       )}

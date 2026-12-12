@@ -30,6 +30,7 @@ const api: DesktopAPI = {
   addKeys: (input) => ipcRenderer.invoke('keys:add', input),
   removeKey: (id) => ipcRenderer.invoke('keys:remove', id),
   checkKey: (id) => ipcRenderer.invoke('keys:check', id),
+  saveLanguage: (input) => ipcRenderer.invoke('settings:language', input),
   saveSettings: (input) => ipcRenderer.invoke('settings:save', input),
   generate: (input) => ipcRenderer.invoke('job:start', input),
   resumeJob: () => ipcRenderer.invoke('job:resume'),

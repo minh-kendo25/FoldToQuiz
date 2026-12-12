@@ -1,3 +1,4 @@
+import { t } from '../shared/i18n.js';
 import type { AppUpdater } from 'electron-updater';
 import { unlink } from 'node:fs/promises';
 import path from 'node:path';
@@ -50,7 +51,7 @@ export class Updates {
     updater.on('error', () => {
       // Check and download failures reject their promises. Launch failures are events.
       if (this.state.status === 'installing')
-        this.fail('Không mở được bộ cài. Hãy thử lại hoặc tải từ GitHub.');
+        this.fail(t('Không mở được bộ cài. Hãy thử lại hoặc tải từ GitHub.'));
     });
   }
 
@@ -72,7 +73,7 @@ export class Updates {
       const result = await this.updater.checkForUpdates();
       const update = verifyManifest(result?.updateInfo, this.publicKey);
       if (!result || !update) {
-        this.fail('Không xác minh được chữ ký bản cập nhật. Hãy kiểm tra lại sau.');
+        this.fail(t('Không xác minh được chữ ký bản cập nhật. Hãy kiểm tra lại sau.'));
         return;
       }
       if (!result.isUpdateAvailable) {
@@ -83,7 +84,9 @@ export class Updates {
       this.publish({ status: 'available', version: update.version, size: update.files[0].size });
     } catch {
       this.fail(
-        'Chưa lấy được bản cập nhật. Hãy kiểm tra mạng và thử lại. Nếu kho còn riêng tư, hãy tải qua GitHub.',
+        t(
+          'Chưa lấy được bản cập nhật. Hãy kiểm tra mạng và thử lại. Nếu kho còn riêng tư, hãy tải qua GitHub.',
+        ),
       );
     }
   }
@@ -95,14 +98,14 @@ export class Updates {
     try {
       const [file] = await this.updater.downloadUpdate();
       if (!file || !(await validateDownload(file, update))) {
-        this.fail('Tệp tải về không khớp với bản đã ký. Hãy kiểm tra lại.');
+        this.fail(t('Tệp tải về không khớp với bản đã ký. Hãy kiểm tra lại.'));
         return;
       }
       this.installer = file;
       this.publish({ status: 'ready', version: update.version });
     } catch {
       this.fail(
-        'Chưa tải được bản cập nhật hợp lệ. Hãy kiểm tra mạng, dung lượng trống rồi thử lại.',
+        t('Chưa tải được bản cập nhật hợp lệ. Hãy kiểm tra mạng, dung lượng trống rồi thử lại.'),
       );
     }
   }
@@ -115,12 +118,12 @@ export class Updates {
       await save();
       // The user may have kept the downloaded installer for hours before restarting.
       if (!(await validateDownload(this.installer, update))) {
-        this.fail('Bộ cài đã thay đổi. Hãy tải lại bản cập nhật.');
+        this.fail(t('Bộ cài đã thay đổi. Hãy tải lại bản cập nhật.'));
         return;
       }
       this.updater.quitAndInstall(true, true);
     } catch {
-      this.fail('Không thể lưu tiến độ hoặc mở bộ cài. Hãy kiểm tra lại trước khi cập nhật.');
+      this.fail(t('Không thể lưu tiến độ hoặc mở bộ cài. Hãy kiểm tra lại trước khi cập nhật.'));
     }
   }
 }

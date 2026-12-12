@@ -1,3 +1,11 @@
+import {
+  t,
+  quantity,
+  locale,
+  setLanguage,
+  currentLanguage,
+  type Language,
+} from '../shared/i18n.js';
 import { aiSources, splitSources, allocateChunks } from '../shared/request-plan';
 import { useEffect, useEffectEvent, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
@@ -62,7 +70,7 @@ const api = window.note2quiz;
 type View = 'library' | 'create' | 'help' | 'settings' | 'deck' | 'study';
 const letters = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'];
 const date = (value: string) =>
-  new Intl.DateTimeFormat('vi-VN', { day: 'numeric', month: 'short' }).format(new Date(value));
+  new Intl.DateTimeFormat(locale(), { day: 'numeric', month: 'short' }).format(new Date(value));
 function Brand({ small = false }: { small?: boolean }) {
   return (
     <div className={`brand ${small ? 'small' : ''}`}>
@@ -135,7 +143,7 @@ function Modal({
       >
         <div className="section-heading">
           <h2>{title}</h2>
-          <button className="icon-button" aria-label="Đóng" onClick={onClose}>
+          <button className="icon-button" aria-label={t('Đóng')} onClick={onClose}>
             <X size={20} />
           </button>
         </div>
@@ -163,12 +171,17 @@ export default function App() {
   useEffect(() => {
     alive.current = true;
     if (!api) {
-      setToast({ text: 'Hãy mở FoldToQuiz bằng ứng dụng desktop (npm run dev).', error: true });
+      setToast({ text: t('Hãy mở FoldToQuiz bằng ứng dụng desktop (npm run dev).'), error: true });
       return;
     }
     api
       .state()
-      .then(setState)
+      .then((initial) => {
+        if (alive.current) {
+          setLanguage(initial.settings.language ?? 'vi');
+          setState(initial);
+        }
+      })
       .catch((e) => setToast({ text: cleanError(e), error: true }));
     const off = api.onProgress(() => {
       api
@@ -214,6 +227,24 @@ export default function App() {
   function runUpdate(action: () => Promise<void>) {
     void action().catch((e) => setToast({ text: cleanError(e), error: true }));
   }
+  const [changingLanguage, setChangingLanguage] = useState(false);
+  async function selectLanguage(next: Language) {
+    if (changingLanguage || !state || next === currentLanguage()) return;
+    setChangingLanguage(true);
+    try {
+      await api.saveLanguage(next);
+      setLanguage(next);
+      setToast(null);
+      setState(
+        (previous) =>
+          previous && { ...previous, settings: { ...previous.settings, language: next } },
+      );
+    } catch {
+      setToast({ text: t('Không lưu được ngôn ngữ.'), error: true });
+    } finally {
+      setChangingLanguage(false);
+    }
+  }
   function openUpdates() {
     setUpdatesOpen(true);
     if (['idle', 'current', 'error'].includes(updateState.status)) runUpdate(api.checkUpdate);
@@ -231,7 +262,7 @@ export default function App() {
     setView('help');
   }
   function openDemo() {
-    void task('Đang mở đề mẫu…', async () => {
+    void task(t('Đang mở đề mẫu…'), async () => {
       const next = await api.demo();
       setState(next);
       const demo = next.decks.find((deck) => deck.isDemo);
@@ -247,7 +278,7 @@ export default function App() {
       [ids[i], ids[j]] = [ids[j], ids[i]];
     }
     if (!ids.length) return;
-    const success = await task('Đang mở bài ôn…', async () => {
+    const success = await task(t('Đang mở bài ôn…'), async () => {
       await update({
         ...deck,
         session: { mode, questionIds: ids, answers: {}, index: 0, submitted: false },
@@ -278,50 +309,68 @@ export default function App() {
   const hasUpdate = updateState.status === 'available' || updateState.status === 'ready';
   const updateLabel =
     updateState.status === 'available'
-      ? 'Có bản mới'
+      ? t('Có bản mới')
       : updateState.status === 'ready'
-        ? 'Cài và mở lại'
+        ? t('Cài và mở lại')
         : updateState.status === 'downloading'
-          ? `Đang tải ${updateState.percent}%`
-          : 'Cập nhật';
+          ? t('Đang tải {0}%', updateState.percent)
+          : t('Cập nhật');
   return (
     <AssetContext.Provider value={{ ...document?.assets, ...active?.assets }}>
       <div className="app-shell" aria-busy={!!busy}>
         <aside className="sidebar">
           <Brand />
-          <div className="workspace-label">GÓC HỌC TẬP</div>
-          <nav aria-label="Điều hướng chính">
+          <div className="workspace-label">{t('GÓC HỌC TẬP')}</div>
+          <nav aria-label={t('Điều hướng chính')}>
             <button
               className={`nav-item ${['library', 'deck', 'study'].includes(view) ? 'active' : ''}`}
               onClick={() => setView('library')}
-              title="Bộ đề của tôi"
+              title={t('Bộ đề của tôi')}
             >
               <LayoutGrid size={19} />
-              Bộ đề của tôi<span className="nav-count">{state?.decks.length ?? 0}</span>
+              {t('Bộ đề của tôi')}
+              <span className="nav-count">{state?.decks.length ?? 0}</span>
             </button>
             <button
               className={`nav-item ${view === 'create' ? 'active' : ''}`}
               onClick={() => setView('create')}
-              title="Tạo bộ đề mới"
+              title={t('Tạo bộ đề mới')}
             >
               <Plus size={19} />
-              Tạo bộ đề mới
+              {t('Tạo bộ đề mới')}
             </button>
             <button
               className={`nav-item ${view === 'help' ? 'active' : ''}`}
               aria-current={view === 'help' ? 'page' : undefined}
               onClick={() => openHelp('study')}
-              title="Hướng dẫn"
+              title={t('Hướng dẫn')}
             >
               <CircleHelp size={19} aria-hidden="true" />
-              Hướng dẫn
+              {t('Hướng dẫn')}
             </button>
           </nav>
           <div className="sidebar-bottom">
+            <div className="language-switch" role="group" aria-label="Ngôn ngữ / Language">
+              {(['vi', 'en'] as const).map((code) => (
+                <button
+                  type="button"
+                  key={code}
+                  lang={code}
+                  aria-label={code === 'vi' ? 'Tiếng Việt' : 'English'}
+                  title={code === 'vi' ? 'Tiếng Việt' : 'English'}
+                  aria-pressed={currentLanguage() === code}
+                  disabled={!state || changingLanguage || !!busy}
+                  onClick={() => void selectLanguage(code)}
+                >
+                  <span>{code === 'vi' ? 'Tiếng Việt' : 'English'}</span>
+                  <b aria-hidden="true">{code.toUpperCase()}</b>
+                </button>
+              ))}
+            </div>
             <button
               className={`nav-item update-button ${hasUpdate ? 'update-highlight' : ''}`}
               title={updateLabel}
-              aria-label="Cập nhật FoldToQuiz"
+              aria-label={t('Cập nhật FoldToQuiz')}
               onClick={openUpdates}
             >
               <RefreshCw size={18} className={updateState.status === 'downloading' ? 'spin' : ''} />
@@ -329,16 +378,16 @@ export default function App() {
             </button>
             <button
               className={`nav-item ${view === 'settings' ? 'active' : ''}`}
-              aria-label="Cài đặt Gemini"
+              aria-label={t('Cài đặt Gemini')}
               aria-describedby="sidebar-key-count"
               onClick={() => setView('settings')}
             >
               <Settings2 size={19} />
-              Cài đặt Gemini
+              {t('Cài đặt Gemini')}
               <span
                 id="sidebar-key-count"
                 className="nav-count"
-                aria-label="Số khóa API Gemini đã lưu"
+                aria-label={t('Số khóa API Gemini đã lưu')}
               >
                 {state?.keys.length ?? 0}
               </span>
@@ -346,7 +395,7 @@ export default function App() {
             </button>
             <div className="local-note">
               <ShieldCheck size={15} />
-              <span>Bộ đề được lưu trên máy</span>
+              <span>{t('Bộ đề được lưu trên máy')}</span>
             </div>
             <span className="version">FoldToQuiz · v{version}</span>
           </div>
@@ -357,12 +406,12 @@ export default function App() {
               <>
                 <div className="page-heading">
                   <div>
-                    <h1>Bộ đề của tôi</h1>
-                    <p>Chọn bộ đề để ôn tập, hoặc tạo bộ đề từ tài liệu của bạn.</p>
+                    <h1>{t('Bộ đề của tôi')}</h1>
+                    <p>{t('Chọn bộ đề để ôn tập, hoặc tạo bộ đề từ tài liệu của bạn.')}</p>
                   </div>
                   <Button onClick={() => setView('create')}>
                     <Plus size={18} />
-                    Tạo bộ đề
+                    {t('Tạo bộ đề')}
                   </Button>
                 </div>
                 {!!state?.decks.length && (
@@ -370,15 +419,19 @@ export default function App() {
                     <Stat
                       icon={<Layers3 size={21} />}
                       value={state?.decks.length ?? 0}
-                      label="Bộ đề của bạn"
+                      label={t('Bộ đề của bạn')}
                     />
-                    <Stat icon={<FileText size={21} />} value={total} label="Câu hỏi đã lưu" />
+                    <Stat icon={<FileText size={21} />} value={total} label={t('Câu hỏi đã lưu')} />
                     <Stat
                       icon={<CheckCircle2 size={21} />}
                       value={studied}
-                      label="Câu đã luyện tập"
+                      label={t('Câu đã luyện tập')}
                     />
-                    <Stat icon={<RotateCcw size={21} />} value={wrong} label="Câu cần ôn lại" />
+                    <Stat
+                      icon={<RotateCcw size={21} />}
+                      value={wrong}
+                      label={t('Câu cần ôn lại')}
+                    />
                   </div>
                 )}
                 {state?.job && state.job.status !== 'done' && (
@@ -386,46 +439,47 @@ export default function App() {
                     <LoaderCircle size={20} className={running ? 'spin' : ''} />
                     <div>
                       <strong>
-                        {running ? 'Đang tạo' : 'Đã tạm dừng'}: {state.job.options.title}
+                        {running ? t('Đang tạo') : t('Đã tạm dừng')}: {state.job.options.title}
                       </strong>
                       <p>
-                        {state.job.next}/{state.job.chunks.length} phần đã hoàn thành
+                        {state.job.next}/{state.job.chunks.length} {t('phần đã hoàn thành')}
                       </p>
                     </div>
                     <Button variant="secondary" onClick={() => setView('create')}>
-                      Xem tiến độ <ArrowRight size={15} />
+                      {t('Xem tiến độ')} <ArrowRight size={15} />
                     </Button>
                   </div>
                 )}
                 <section className="library-section">
                   <div className="section-heading">
                     <h2>
-                      Các bộ đề <span className="count-label">{state?.decks.length ?? 0}</span>
+                      {t('Các bộ đề')}{' '}
+                      <span className="count-label">{state?.decks.length ?? 0}</span>
                     </h2>
                     <Button
                       variant="ghost"
                       disabled={!!busy}
                       onClick={() =>
-                        task('Đang nhập bộ đề…', async () => {
+                        task(t('Đang nhập bộ đề…'), async () => {
                           const s = await api.importDeck();
                           if (s) {
                             setState(s);
-                            inform('Đã nhập bộ đề.');
+                            inform(t('Đã nhập bộ đề.'));
                           }
                         })
                       }
                     >
                       <Download size={16} />
-                      Nhập bộ đề
+                      {t('Nhập bộ đề')}
                     </Button>
                   </div>
                   {!!state?.decks.length && (
                     <div className="library-tools">
-                      <div className="tabs" role="group" aria-label="Lọc bộ đề">
+                      <div className="tabs" role="group" aria-label={t('Lọc bộ đề')}>
                         {[
-                          ['all', 'Tất cả'],
-                          ['progress', 'Đang học'],
-                          ['wrong', 'Cần ôn lại'],
+                          ['all', t('Tất cả')],
+                          ['progress', t('Đang học')],
+                          ['wrong', t('Cần ôn lại')],
                         ].map(([id, label]) => (
                           <button
                             key={id}
@@ -439,8 +493,8 @@ export default function App() {
                       <label className="search">
                         <Search size={17} />
                         <input
-                          aria-label="Tìm bộ đề"
-                          placeholder="Tìm bộ đề…"
+                          aria-label={t('Tìm bộ đề')}
+                          placeholder={t('Tìm bộ đề…')}
                           value={query}
                           onChange={(e) => setQuery(e.target.value)}
                         />
@@ -450,7 +504,7 @@ export default function App() {
                   {!state ? (
                     <div className="empty">
                       <LoaderCircle className="spin" />
-                      <p>Đang mở thư viện…</p>
+                      <p>{t('Đang mở thư viện…')}</p>
                     </div>
                   ) : !decks.length ? (
                     <div className="empty">
@@ -459,27 +513,27 @@ export default function App() {
                       </span>
                       <h3>
                         {query || filter !== 'all'
-                          ? 'Chưa có bộ đề phù hợp'
-                          : 'Thư viện của bạn còn trống'}
+                          ? t('Chưa có bộ đề phù hợp')
+                          : t('Thư viện của bạn còn trống')}
                       </h3>
                       <p>
                         {query || filter !== 'all'
-                          ? 'Thử từ khóa hoặc bộ lọc khác nhé.'
-                          : 'Thêm PDF, Word hoặc PowerPoint để có bộ câu hỏi đầu tiên.'}
+                          ? t('Thử từ khóa hoặc bộ lọc khác nhé.')
+                          : t('Thêm PDF, Word hoặc PowerPoint để có bộ câu hỏi đầu tiên.')}
                       </p>
                       {!query && filter === 'all' && (
                         <div className="button-row">
                           <Button variant="secondary" onClick={openDemo} disabled={!!busy}>
                             <Play size={16} />
-                            Thử bộ đề mẫu
+                            {t('Thử bộ đề mẫu')}
                           </Button>
                           <Button onClick={() => setView('create')}>
                             <Plus size={16} />
-                            Tạo bộ đề
+                            {t('Tạo bộ đề')}
                           </Button>
                           <Button variant="ghost" onClick={() => openHelp('study')}>
                             <CircleHelp size={16} aria-hidden="true" />
-                            Xem hướng dẫn
+                            {t('Xem hướng dẫn')}
                           </Button>
                         </div>
                       )}
@@ -499,12 +553,12 @@ export default function App() {
                               </span>
                               <span className="file-badge">
                                 {deck.isDemo
-                                  ? 'ĐỀ MẪU'
+                                  ? t('ĐỀ MẪU')
                                   : deck.fileName.split('.').at(-1)?.toUpperCase()}
                               </span>
                               <button
                                 className="icon-button"
-                                aria-label={`Xóa ${deck.title}`}
+                                aria-label={t('Xóa {0}', deck.title)}
                                 onClick={() => setDeleteId(deck.id)}
                               >
                                 <Trash2 size={16} />
@@ -519,7 +573,7 @@ export default function App() {
                             <div className="card-meta">
                               <span>
                                 <Layers3 size={14} />
-                                {deck.questions.length} câu hỏi
+                                {deck.questions.length} {quantity('câu hỏi', deck.questions.length)}
                               </span>
                               <span>
                                 <Clock3 size={14} />
@@ -533,10 +587,12 @@ export default function App() {
                             </div>
                             <div className="card-progress">
                               <span>
-                                {complete}/{deck.questions.length} câu đã ôn
+                                {complete}/{deck.questions.length} {t('câu đã ôn')}
                               </span>
                               {mistakes > 0 && (
-                                <span className="text-amber">{mistakes} câu sai</span>
+                                <span className="text-amber">
+                                  {mistakes} {t('câu sai')}
+                                </span>
                               )}
                             </div>
                             <Button
@@ -545,8 +601,8 @@ export default function App() {
                               onClick={() => openDeck(deck.id)}
                             >
                               {deck.session && !deck.session.submitted
-                                ? 'Tiếp tục học'
-                                : 'Mở bộ đề'}
+                                ? t('Tiếp tục học')
+                                : t('Mở bộ đề')}
                               <ArrowRight size={16} />
                             </Button>
                           </article>
@@ -564,8 +620,8 @@ export default function App() {
                 onDemo={openDemo}
                 onCreate={() => setView('create')}
                 onSettings={() => setView('settings')}
-                onStudio={() => task('Đang mở Google AI Studio…', () => api.openAiStudio())}
-                onQuota={() => task('Đang mở trang hạn mức…', () => api.openGeminiQuota())}
+                onStudio={() => task(t('Đang mở Google AI Studio…'), () => api.openAiStudio())}
+                onQuota={() => task(t('Đang mở trang hạn mức…'), () => api.openGeminiQuota())}
                 onRelease={openUpdates}
               />
             )}
@@ -622,7 +678,7 @@ export default function App() {
         </div>
         {updatesOpen && (
           <Modal
-            title="Cập nhật FoldToQuiz"
+            title={t('Cập nhật FoldToQuiz')}
             onClose={() => {
               if (updateState.status !== 'installing') setUpdatesOpen(false);
             }}
@@ -642,7 +698,7 @@ export default function App() {
             {!!readProgress && (
               <button
                 className="icon-button"
-                aria-label="Dừng đọc tài liệu"
+                aria-label={t('Dừng đọc tài liệu')}
                 onClick={() =>
                   void api
                     .cancelDocument()
@@ -663,7 +719,7 @@ export default function App() {
             <span>{toast.text}</span>
             <button
               className="icon-button"
-              aria-label="Đóng thông báo"
+              aria-label={t('Đóng thông báo')}
               onClick={() => setToast(null)}
             >
               <X size={17} />
@@ -671,23 +727,23 @@ export default function App() {
           </div>
         )}
         {deleteId && (
-          <Modal title="Xóa bộ đề?" onClose={() => setDeleteId(null)}>
-            <p>Bộ đề và tiến độ luyện tập của bộ đề này sẽ bị xóa khỏi máy.</p>
+          <Modal title={t('Xóa bộ đề?')} onClose={() => setDeleteId(null)}>
+            <p>{t('Bộ đề và tiến độ luyện tập của bộ đề này sẽ bị xóa khỏi máy.')}</p>
             <div className="modal-actions">
               <Button variant="secondary" onClick={() => setDeleteId(null)}>
-                Giữ lại
+                {t('Giữ lại')}
               </Button>
               <Button
                 variant="danger"
                 disabled={!!busy}
                 onClick={() =>
-                  task('Đang xóa…', async () => {
+                  task(t('Đang xóa…'), async () => {
                     setState(await api.deleteDeck(deleteId));
                     setDeleteId(null);
                   })
                 }
               >
-                Xóa bộ đề
+                {t('Xóa bộ đề')}
               </Button>
             </div>
           </Modal>
@@ -818,44 +874,50 @@ function CreateView({
   };
   return (
     <div className={`create-page ${draft && method === 'offline' ? 'has-review' : ''}`}>
-      <h1>Tạo bộ đề mới</h1>
-      <p className="page-description">Chọn tài liệu, kiểm tra câu hỏi và bắt đầu ôn tập.</p>
-      <ol className="creation-steps" aria-label="Tiến trình tạo đề">
+      <h1>{t('Tạo bộ đề mới')}</h1>
+      <p className="page-description">{t('Chọn tài liệu, kiểm tra câu hỏi và bắt đầu ôn tập.')}</p>
+      <ol className="creation-steps" aria-label={t('Tiến trình tạo đề')}>
         <li className={!document ? 'current' : 'done'}>
-          <span>{document ? <Check size={13} /> : 1}</span>Chọn tài liệu
+          <span>{document ? <Check size={13} /> : 1}</span>
+          {t('Chọn tài liệu')}
         </li>
         <li className={draft ? 'current' : ''}>
-          <span>2</span>Kiểm tra câu hỏi
+          <span>2</span>
+          {t('Kiểm tra câu hỏi')}
         </li>
         <li>
-          <span>3</span>Bắt đầu ôn
+          <span>3</span>
+          {t('Bắt đầu ôn')}
         </li>
       </ol>
       {active && aiConfirmation && document?.id === aiConfirmation.documentId && !pending && (
         <Modal
-          title="Dùng Gemini để tạo bộ đề?"
+          title={t('Dùng Gemini để tạo bộ đề?')}
           className="ai-confirm"
           onClose={() => setAiConfirmation(null)}
         >
           <p>
             {aiConfirmation.fallback
-              ? 'Kết quả đọc trên máy còn thiếu. Gemini có thể thử nhận dạng câu hỏi từ tài liệu gốc.'
-              : 'Gemini sẽ xử lý tài liệu để tạo bộ đề theo thiết lập của bạn.'}
+              ? t(
+                  'Kết quả đọc trên máy còn thiếu. Gemini có thể thử nhận dạng câu hỏi từ tài liệu gốc.',
+                )
+              : t('Gemini sẽ xử lý tài liệu để tạo bộ đề theo thiết lập của bạn.')}
           </p>
           <div className="ai-confirm-file">
             <FileText size={20} aria-hidden="true" />
             <div>
               <strong>{document.fileName}</strong>
               <span>
-                Dự kiến {requestPlan?.chunks.length ?? 0} lượt gọi · tối đa{' '}
-                {aiConfirmation.options.count} câu
+                {t('Dự kiến')} {requestPlan?.chunks.length ?? 0} {t('lượt gọi · tối đa')}{' '}
+                {aiConfirmation.options.count} {t('câu')}
               </span>
             </div>
           </div>
           <p className="ai-consent">
             <ShieldCheck size={17} aria-hidden="true" />
-            Khi xác nhận, văn bản và ảnh nguồn cần xử lý (nếu có) sẽ được gửi đến Google bằng API
-            khóa đã lưu. Số lượt có thể tăng nếu cần thử lại.
+            {t(
+              'Khi xác nhận, văn bản và ảnh nguồn cần xử lý (nếu có) sẽ được gửi đến Google bằng API khóa đã lưu. Số lượt có thể tăng nếu cần thử lại.',
+            )}
           </p>
           <div className="modal-actions ai-confirm-actions">
             {aiConfirmation.fallback && (
@@ -866,11 +928,11 @@ function CreateView({
                   setAiConfirmation(null);
                 }}
               >
-                Chỉnh thiết lập
+                {t('Chỉnh thiết lập')}
               </Button>
             )}
             <Button variant="secondary" onClick={() => setAiConfirmation(null)}>
-              {aiConfirmation.fallback ? 'Xem kết quả offline' : 'Hủy'}
+              {aiConfirmation.fallback ? t('Xem kết quả offline') : t('Hủy')}
             </Button>
             <Button
               className="ai-action"
@@ -878,7 +940,7 @@ function CreateView({
               onClick={() => {
                 configureAI(aiConfirmation.options, false);
                 setAiConfirmation(null);
-                void task('Đang bắt đầu…', async () => {
+                void task(t('Đang bắt đầu…'), async () => {
                   await api.generate({
                     documentId: aiConfirmation.documentId,
                     options: aiConfirmation.options,
@@ -887,19 +949,20 @@ function CreateView({
                 });
               }}
             >
-              <Sparkles size={16} /> Xác nhận dùng Gemini
+              <Sparkles size={16} /> {t('Xác nhận dùng Gemini')}
             </Button>
           </div>
         </Modal>
       )}
       {active && sourceEdit && document && (
-        <Modal title="Sửa văn bản đã đọc" onClose={() => setSourceEdit(null)}>
+        <Modal title={t('Sửa văn bản đã đọc')} onClose={() => setSourceEdit(null)}>
           <p>
-            Đối chiếu tài liệu gốc và sửa chữ OCR hoặc nhãn câu hỏi bị đọc sai. Thay đổi chỉ áp dụng
-            cho bản nhập trong app.
+            {t(
+              'Đối chiếu tài liệu gốc và sửa chữ OCR hoặc nhãn câu hỏi bị đọc sai. Thay đổi chỉ áp dụng cho bản nhập trong app.',
+            )}
           </p>
           <label className="field">
-            Trang / vị trí
+            {t('Trang / vị trí')}
             <select
               value={sourceEdit.index}
               onChange={(e) => {
@@ -915,7 +978,7 @@ function CreateView({
             </select>
           </label>
           <label className="field">
-            Văn bản
+            {t('Văn bản')}
             <textarea
               rows={14}
               maxLength={600000}
@@ -925,12 +988,12 @@ function CreateView({
           </label>
           <div className="modal-actions">
             <Button variant="secondary" onClick={() => setSourceEdit(null)}>
-              Hủy
+              {t('Hủy')}
             </Button>
             <Button
               disabled={!!busy}
               onClick={() =>
-                task('Đang đọc lại bản đã sửa…', async () => {
+                task(t('Đang đọc lại bản đã sửa…'), async () => {
                   const updated = await api.editSource({ documentId: document.id, ...sourceEdit });
                   setDocument(updated);
                   setSourceEdit(null);
@@ -939,7 +1002,7 @@ function CreateView({
                 })
               }
             >
-              Áp dụng và đọc lại
+              {t('Áp dụng và đọc lại')}
             </Button>
           </div>
         </Modal>
@@ -949,10 +1012,10 @@ function CreateView({
           <CheckCircle2 />
           <div>
             <strong>{job.message}</strong>
-            <p>Đáp án do AI đề xuất có thể cần chỉnh sửa.</p>
+            <p>{t('Đáp án do AI đề xuất có thể cần chỉnh sửa.')}</p>
           </div>
           <Button onClick={() => openDeck(job.deckId!)}>
-            Xem bộ đề <ArrowRight size={16} />
+            {t('Xem bộ đề')} <ArrowRight size={16} />
           </Button>
         </div>
       )}
@@ -961,10 +1024,12 @@ function CreateView({
           {job.status === 'running' && <AiActivity />}
           <div className="section-heading">
             <h2>
-              {job.status === 'running' ? 'Gemini đang tạo câu hỏi' : 'Phiên tạo đề đã tạm dừng'}
+              {job.status === 'running'
+                ? t('Gemini đang tạo câu hỏi')
+                : t('Phiên tạo đề đã tạm dừng')}
             </h2>
             <span className="pill">
-              {job.next}/{job.chunks.length} phần
+              {job.next}/{job.chunks.length} {quantity('phần', job.chunks.length)}
             </span>
           </div>
           <h3>{job.options.title}</h3>
@@ -972,7 +1037,7 @@ function CreateView({
           <div
             className="progress-track large"
             role="progressbar"
-            aria-label="Tiến độ tạo đề"
+            aria-label={t('Tiến độ tạo đề')}
             aria-valuenow={job.next}
             aria-valuemax={job.chunks.length}
           >
@@ -982,8 +1047,8 @@ function CreateView({
             {job.status === 'running' && <LoaderCircle className="spin" size={17} />} {job.message}
           </p>
           <p className="muted">
-            Đã lưu {job.questions.length} câu hỏi. Khi tiếp tục, các phần hoàn thành sẽ được giữ
-            lại.
+            {t('Đã lưu')} {job.questions.length}{' '}
+            {t('câu hỏi. Khi tiếp tục, các phần hoàn thành sẽ được giữ lại.')}
           </p>
           <div className="button-row">
             {job.status === 'running' ? (
@@ -991,40 +1056,40 @@ function CreateView({
                 variant="secondary"
                 disabled={!!busy}
                 onClick={() =>
-                  task('Đang tạm dừng…', async () => {
+                  task(t('Đang tạm dừng…'), async () => {
                     await api.pauseJob();
                     setState(await api.state());
                   })
                 }
               >
                 <Pause size={16} />
-                Tạm dừng
+                {t('Tạm dừng')}
               </Button>
             ) : (
               <>
                 <Button
                   disabled={!!busy}
                   onClick={() =>
-                    task('Đang tiếp tục…', async () => {
+                    task(t('Đang tiếp tục…'), async () => {
                       await api.resumeJob();
                       setState(await api.state());
                     })
                   }
                 >
                   <Play size={16} />
-                  Tiếp tục
+                  {t('Tiếp tục')}
                 </Button>
                 <Button variant="secondary" onClick={settings}>
-                  Cài đặt Gemini
+                  {t('Cài đặt Gemini')}
                 </Button>
                 <Button
                   variant="ghost"
                   disabled={!!busy}
                   onClick={() =>
-                    task('Đang bỏ phiên…', async () => setState(await api.discardJob()))
+                    task(t('Đang bỏ phiên…'), async () => setState(await api.discardJob()))
                   }
                 >
-                  Bỏ phiên tạo đề
+                  {t('Bỏ phiên tạo đề')}
                 </Button>
               </>
             )}
@@ -1034,7 +1099,7 @@ function CreateView({
         <>
           <section className={`panel document-panel ${document ? 'is-loaded' : ''}`}>
             <div className="section-heading">
-              <h2>Thêm tài liệu</h2>
+              <h2>{t('Thêm tài liệu')}</h2>
               <span className="muted">PDF · Word · PowerPoint · TXT</span>
             </div>
             <div
@@ -1049,7 +1114,7 @@ function CreateView({
                 setDrag(false);
                 const file = e.dataTransfer.files[0];
                 if (file && !busy)
-                  void task('Đang đọc tài liệu…', async () =>
+                  void task(t('Đang đọc tài liệu…'), async () =>
                     loaded(await api.importDropped(file)),
                   );
               }}
@@ -1062,18 +1127,18 @@ function CreateView({
                   <div className="file-summary">
                     <h3>{document.fileName}</h3>
                     <p>
-                      Đã đọc · {document.units.length} phần ·{' '}
-                      {document.characters.toLocaleString('vi-VN')} ký tự
+                      {t('Đã đọc ·')} {document.units.length} {t('phần ·')}{' '}
+                      {document.characters.toLocaleString(locale())} {t('ký tự')}
                     </p>
                   </div>
                   <Button
                     variant="secondary"
                     disabled={!!busy}
                     onClick={() =>
-                      task('Đang đọc tài liệu…', async () => loaded(await api.chooseDocument()))
+                      task(t('Đang đọc tài liệu…'), async () => loaded(await api.chooseDocument()))
                     }
                   >
-                    Chọn tài liệu khác
+                    {t('Chọn tài liệu khác')}
                   </Button>
                 </>
               ) : (
@@ -1081,20 +1146,22 @@ function CreateView({
                   <span className="upload-icon">
                     <Upload size={28} />
                   </span>
-                  <h3>Kéo thả tài liệu vào đây</h3>
-                  <p>PDF, Word, PowerPoint hoặc TXT · Tối đa 40 MB</p>
+                  <h3>{t('Kéo thả tài liệu vào đây')}</h3>
+                  <p>{t('PDF, Word, PowerPoint hoặc TXT · Tối đa 40 MB')}</p>
                   <Button
                     variant="primary"
                     disabled={!!busy}
                     onClick={() =>
-                      task('Đang đọc tài liệu…', async () => loaded(await api.chooseDocument()))
+                      task(t('Đang đọc tài liệu…'), async () => loaded(await api.chooseDocument()))
                     }
                   >
                     <FolderOpen size={17} />
-                    Chọn tài liệu
+                    {t('Chọn tài liệu')}
                   </Button>
                   <span className="small-note">
-                    Đọc cả tài liệu scan bằng OCR trên máy. Nhập đề có sẵn không cần khóa API.
+                    {t(
+                      'Đọc cả tài liệu scan bằng OCR trên máy. Nhập đề có sẵn không cần khóa API.',
+                    )}
                   </span>
                 </>
               )}
@@ -1102,7 +1169,7 @@ function CreateView({
             {document && (
               <details className="source-preview" id="document-text">
                 <summary>
-                  Xem văn bản đã đọc <ChevronDown size={15} />
+                  {t('Xem văn bản đã đọc')} <ChevronDown size={15} />
                 </summary>
                 <div className="source-scroll">
                   {document.units.slice(0, 5).map((u, i) => (
@@ -1111,18 +1178,18 @@ function CreateView({
                       <p>{u.text.slice(0, 2500)}</p>
                     </div>
                   ))}
-                  {document.units.length > 5 && <p>Đang xem 5 phần đầu của tài liệu.</p>}
+                  {document.units.length > 5 && <p>{t('Đang xem 5 phần đầu của tài liệu.')}</p>}
                 </div>
                 <Button variant="secondary" disabled={!!busy} onClick={editSource}>
                   <Pencil size={16} />
-                  Sửa văn bản đã đọc
+                  {t('Sửa văn bản đã đọc')}
                 </Button>
               </details>
             )}
             {!!document?.warnings.length && (
               <details className="document-notes">
                 <summary>
-                  {document.warnings.length} lưu ý về tài liệu <ChevronDown size={14} />
+                  {document.warnings.length} {t('lưu ý về tài liệu')} <ChevronDown size={14} />
                 </summary>
                 <div className="notice warning">
                   <FileText size={18} />
@@ -1138,29 +1205,29 @@ function CreateView({
           <section className={`panel import-settings ${!document ? 'awaiting-file' : ''}`}>
             <div className="import-settings-grid">
               <label className="field">
-                Tên bộ đề
+                {t('Tên bộ đề')}
                 <input
                   id="deck-title-input"
                   maxLength={160}
-                  placeholder="Ví dụ: Sinh học — Chương 1"
+                  placeholder={t('Ví dụ: Sinh học — Chương 1')}
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
                 />
               </label>
               <label className="field">
-                Cách tạo bộ đề
+                {t('Cách tạo bộ đề')}
                 <select
-                  aria-label="Cách tạo bộ đề"
+                  aria-label={t('Cách tạo bộ đề')}
                   value={method}
                   onChange={(e) => {
                     const next = e.target.value as typeof method;
                     setMethod(next);
                     if (next === 'offline' && document && !draft)
-                      void task('Đang đọc câu hỏi…', () => readOffline(document, title));
+                      void task(t('Đang đọc câu hỏi…'), () => readOffline(document, title));
                   }}
                 >
-                  <option value="offline">Nhập đề có sẵn · Không cần khóa API</option>
-                  <option value="ai">Tạo với Gemini · Cần khóa API</option>
+                  <option value="offline">{t('Nhập đề có sẵn · Không cần khóa API')}</option>
+                  <option value="ai">{t('Tạo với Gemini · Cần khóa API')}</option>
                 </select>
               </label>
             </div>
@@ -1168,7 +1235,7 @@ function CreateView({
               <div ref={aiSettingsRef} tabIndex={-1}>
                 <div className="form-grid">
                   <label className="field">
-                    Số câu hỏi
+                    {t('Số câu hỏi')}
                     <input
                       type="number"
                       min={4}
@@ -1176,26 +1243,30 @@ function CreateView({
                       value={count}
                       onChange={(e) => setCount(Number(e.target.value))}
                     />
-                    <span className="field-help">Từ 4 đến 100 câu, tùy nội dung tài liệu.</span>
+                    <span className="field-help">
+                      {t('Từ 4 đến 100 câu, tùy nội dung tài liệu.')}
+                    </span>
                   </label>
                   <label className="field">
-                    Độ khó
+                    {t('Độ khó')}
                     <select
                       value={difficulty}
                       onChange={(e) => setDifficulty(e.target.value as typeof difficulty)}
                     >
-                      <option value="mixed">Kết hợp các mức độ</option>
-                      <option value="easy">Cơ bản</option>
-                      <option value="medium">Vừa sức</option>
-                      <option value="hard">Nâng cao</option>
+                      <option value="mixed">{t('Kết hợp các mức độ')}</option>
+                      <option value="easy">{t('Cơ bản')}</option>
+                      <option value="medium">{t('Vừa sức')}</option>
+                      <option value="hard">{t('Nâng cao')}</option>
                     </select>
                   </label>
                 </div>
                 <label className="field">
-                  Cách tạo câu hỏi
+                  {t('Cách tạo câu hỏi')}
                   <select value={mode} onChange={(e) => setMode(e.target.value as typeof mode)}>
-                    <option value="generate">Tạo câu hỏi từ nội dung tài liệu</option>
-                    <option value="extract">Chuyển câu trắc nghiệm có sẵn thành bộ đề</option>
+                    <option value="generate">{t('Tạo câu hỏi từ nội dung tài liệu')}</option>
+                    <option value="extract">
+                      {t('Chuyển câu trắc nghiệm có sẵn thành bộ đề')}
+                    </option>
                   </select>
                 </label>
               </div>
@@ -1206,9 +1277,12 @@ function CreateView({
               <ShieldCheck size={18} />
               <p>
                 {requestPlan
-                  ? `Dự kiến ${requestPlan.chunks.length} lượt gọi tạo nội dung, gom theo dung lượng, không theo từng trang. Lượt thử lại có thể làm tăng tổng. `
+                  ? t(
+                      'Dự kiến {0} lượt gọi tạo nội dung, gom theo dung lượng, không theo từng trang. Lượt thử lại có thể làm tăng tổng. ',
+                      requestPlan.chunks.length,
+                    )
                   : ''}{' '}
-                Bạn sẽ xác nhận trước khi gửi văn bản và ảnh nguồn (nếu có) đến Google.
+                {t('Bạn sẽ xác nhận trước khi gửi văn bản và ảnh nguồn (nếu có) đến Google.')}
               </p>
             </div>
           )}
@@ -1218,15 +1292,15 @@ function CreateView({
                 <div className="create-footer">
                   <span>
                     <ShieldCheck size={16} />
-                    Đọc chữ trên máy · Không cần khóa API
+                    {t('Đọc chữ trên máy · Không cần khóa API')}
                   </span>
                   <Button
                     disabled={!!busy || !document || !title.trim()}
                     onClick={() =>
-                      task('Đang chuyển đề có sẵn…', () => readOffline(document, title))
+                      task(t('Đang chuyển đề có sẵn…'), () => readOffline(document, title))
                     }
                   >
-                    Đọc câu hỏi có sẵn <ArrowRight size={17} />
+                    {t('Đọc câu hỏi có sẵn')} <ArrowRight size={17} />
                   </Button>
                 </div>
               )}
@@ -1239,7 +1313,7 @@ function CreateView({
                   onEditSource={editSource}
                   onUseAI={() => document && reviewWithAI(document, draft, title)}
                   onSave={(questions) =>
-                    task('Đang lưu bộ đề…', async () => {
+                    task(t('Đang lưu bộ đề…'), async () => {
                       const result = await api.saveOffline({
                         documentId: document!.id,
                         title,
@@ -1259,18 +1333,18 @@ function CreateView({
             <div className="notice">
               <KeyRound size={20} />
               <div>
-                <strong>Tạo đề bằng Gemini cần khóa API</strong>
-                <p>Bạn vẫn có thể nhập đề có sẵn, thử đề mẫu và ôn tập trên máy.</p>
+                <strong>{t('Tạo đề bằng Gemini cần khóa API')}</strong>
+                <p>{t('Bạn vẫn có thể nhập đề có sẵn, thử đề mẫu và ôn tập trên máy.')}</p>
               </div>
               <Button variant="secondary" onClick={settings}>
-                Cài đặt Gemini <ArrowRight size={16} />
+                {t('Cài đặt Gemini')} <ArrowRight size={16} />
               </Button>
             </div>
           ) : (
             <div className="create-footer">
               <span>
                 <span className="status-dot connected" />
-                {state.keys.length} khóa đã lưu · {state.settings.model}
+                {state.keys.length} {t('khóa đã lưu ·')} {state.settings.model}
               </span>
               <Button
                 className="ai-action"
@@ -1292,7 +1366,7 @@ function CreateView({
                   })
                 }
               >
-                <Sparkles size={17} /> Tạo câu hỏi <ArrowRight size={17} />
+                <Sparkles size={17} /> {t('Tạo câu hỏi')} <ArrowRight size={17} />
               </Button>
             </div>
           )}
@@ -1316,61 +1390,62 @@ function SettingsView({
   const parsed = parseApiKeys(text);
   return (
     <div className="narrow-page">
-      <h1>Cài đặt Gemini</h1>
+      <h1>{t('Cài đặt Gemini')}</h1>
       <p className="page-description">
-        Dùng khóa API từ Google AI Studio để tạo câu hỏi với Gemini.
+        {t('Dùng khóa API từ Google AI Studio để tạo câu hỏi với Gemini.')}
       </p>
       <section className="panel">
         <div className="section-heading">
           <h2>
             <KeyRound size={20} />
-            Khóa API Gemini
+            {t('Khóa API Gemini')}
           </h2>
           <span className="count-label" data-testid="saved-key-count">
-            Đã lưu {state.keys.length}/{MAX_KEYS} khóa
+            {t('Đã lưu')} {state.keys.length}/{MAX_KEYS} {t('khóa')}
           </span>
         </div>
         <p className="muted">
-          Dán một hoặc nhiều khóa. Bạn có thể xuống dòng, dùng dấu phẩy hoặc dán cả danh sách trong
-          dấu ngoặc vuông.
+          {t(
+            'Dán một hoặc nhiều khóa. Bạn có thể xuống dòng, dùng dấu phẩy hoặc dán cả danh sách trong dấu ngoặc vuông.',
+          )}
         </p>
         <div className="button-row key-help-actions">
           <Button variant="secondary" onClick={onHelp}>
-            <CircleHelp size={16} aria-hidden="true" /> Hướng dẫn lấy khóa
+            <CircleHelp size={16} aria-hidden="true" /> {t('Hướng dẫn lấy khóa')}
           </Button>
           <Button
             variant="ghost"
-            onClick={() => task('Đang mở Google AI Studio…', () => api.openAiStudio())}
+            onClick={() => task(t('Đang mở Google AI Studio…'), () => api.openAiStudio())}
           >
-            Mở Google AI Studio <ArrowUpRight size={15} />
+            {t('Mở Google AI Studio')} <ArrowUpRight size={15} />
           </Button>
         </div>
         <div className="field">
-          <label htmlFor="api-key-input">Khóa API Gemini</label>
+          <label htmlFor="api-key-input">{t('Khóa API Gemini')}</label>
           <span className="key-paste-tools">
             <Button
               variant="secondary"
               disabled={!!busy}
               onClick={() =>
-                task('Đang dán danh sách…', async () => setText(await api.pasteApiKeys()))
+                task(t('Đang dán danh sách…'), async () => setText(await api.pasteApiKeys()))
               }
             >
               <ClipboardPaste size={15} />
-              Dán danh sách
+              {t('Dán danh sách')}
             </Button>
             {!!text && (
               <Button variant="ghost" onClick={() => setText('')}>
-                Xóa nội dung
+                {t('Xóa nội dung')}
               </Button>
             )}
           </span>
           <textarea
             id="api-key-input"
             className="key-input"
-            aria-label="Khóa API Gemini"
+            aria-label={t('Khóa API Gemini')}
             autoComplete="off"
             spellCheck={false}
-            placeholder="[AQ.…, AQ.…, AIza…] hoặc mỗi khóa một dòng"
+            placeholder={t('[AQ.…, AQ.…, AIza…] hoặc mỗi khóa một dòng')}
             maxLength={MAX_KEY_INPUT}
             rows={4}
             value={text}
@@ -1382,26 +1457,30 @@ function SettingsView({
             role="status"
             aria-live="polite"
           >
-            Nhận diện {parsed.keys.length} khóa
-            {parsed.duplicates ? ` · ${parsed.duplicates} khóa trùng trong danh sách` : ''}
+            {t('Nhận diện')} {parsed.keys.length} {quantity('khóa', parsed.keys.length)}
+            {parsed.duplicates ? t(' · {0} khóa trùng trong danh sách', parsed.duplicates) : ''}
             {parsed.invalidPositions.length
-              ? ` · ${parsed.invalidPositions.length} mục chưa đúng định dạng (vị trí ${parsed.invalidPositions.slice(0, 6).join(', ')})`
+              ? t(
+                  ' · {0} mục chưa đúng định dạng (vị trí {1})',
+                  parsed.invalidPositions.length,
+                  parsed.invalidPositions.slice(0, 6).join(', '),
+                )
               : ''}
           </span>
           <span className="field-help">
-            Đây là kiểm tra định dạng. Bấm “Kiểm tra” sau khi lưu để kiểm tra kết nối Google.
+            {t('Đây là kiểm tra định dạng. Bấm “Kiểm tra” sau khi lưu để kiểm tra kết nối Google.')}
           </span>
         </div>
         <label className="field">
-          Dự án Google Cloud <span className="optional">(không bắt buộc)</span>
+          {t('Dự án Google Cloud')} <span className="optional">{t('(không bắt buộc)')}</span>
           <input
-            placeholder="Ví dụ: project-hoc-tap"
+            placeholder={t('Ví dụ: project-hoc-tap')}
             maxLength={100}
             value={project}
             onChange={(e) => setProject(e.target.value)}
           />
           <span className="field-help">
-            Dán theo từng dự án và dùng cùng một mã dự án cho các khóa thuộc dự án đó.
+            {t('Dán theo từng dự án và dùng cùng một mã dự án cho các khóa thuộc dự án đó.')}
           </span>
         </label>
         <Button
@@ -1412,18 +1491,23 @@ function SettingsView({
             state.job?.status === 'running'
           }
           onClick={() =>
-            task('Đang lưu khóa…', async () => {
+            task(t('Đang lưu khóa…'), async () => {
               const result = await api.addKeys({ text, project });
               setState(result.state);
               setText('');
               inform(
-                `Đã thêm ${result.added} khóa; tổng ${result.state.keys.length} khóa đã lưu.${result.duplicates ? ` Bỏ qua ${result.duplicates} khóa trùng.` : ''}`,
+                t(
+                  'Đã thêm {0} khóa; tổng {1} khóa đã lưu.{2}',
+                  result.added,
+                  result.state.keys.length,
+                  result.duplicates ? t(' Bỏ qua {0} khóa trùng.', result.duplicates) : '',
+                ),
               );
             })
           }
         >
           <Plus size={17} />
-          {parsed.keys.length ? `Thêm ${parsed.keys.length} khóa` : 'Thêm khóa'}
+          {parsed.keys.length ? quantity('Thêm {0} khóa', parsed.keys.length) : t('Thêm khóa')}
         </Button>
         <div className="key-list">
           {state.keys.map((key) => (
@@ -1434,18 +1518,18 @@ function SettingsView({
               <div className="key-detail">
                 <strong>{key.label}</strong>
                 <span>
-                  {key.project || 'Chưa gắn dự án'} ·{' '}
+                  {key.project || t('Chưa gắn dự án')} ·{' '}
                   {key.status === 'invalid'
-                    ? 'Cần kiểm tra'
+                    ? t('Cần kiểm tra')
                     : key.until && key.until > Date.now()
-                      ? 'Đang chờ hạn mức'
-                      : 'Đã lưu'}
+                      ? t('Đang chờ hạn mức')
+                      : t('Đã lưu')}
                 </span>
                 {key.message && (
                   <small>
                     {key.message}
                     {key.until && key.until > Date.now()
-                      ? ` Thử sau ${new Date(key.until).toLocaleString('vi-VN')}.`
+                      ? t(' Thử sau {0}.', new Date(key.until).toLocaleString(locale()))
                       : ''}
                   </small>
                 )}
@@ -1454,7 +1538,7 @@ function SettingsView({
                 variant="ghost"
                 disabled={!!busy || state.job?.status === 'running'}
                 onClick={() =>
-                  task('Đang kiểm tra kết nối…', async () => {
+                  task(t('Đang kiểm tra kết nối…'), async () => {
                     const result = await api.checkKey(key.id);
                     setModels(result.models);
                     setState(await api.state());
@@ -1462,14 +1546,14 @@ function SettingsView({
                   })
                 }
               >
-                Kiểm tra
+                {t('Kiểm tra')}
               </Button>
               <button
                 className="icon-button"
-                aria-label={`Xóa ${key.label}`}
+                aria-label={t('Xóa {0}', key.label)}
                 disabled={!!busy || state.job?.status === 'running'}
                 onClick={() =>
-                  task('Đang xóa khóa…', async () => setState(await api.removeKey(key.id)))
+                  task(t('Đang xóa khóa…'), async () => setState(await api.removeKey(key.id)))
                 }
               >
                 <Trash2 size={17} />
@@ -1480,18 +1564,19 @@ function SettingsView({
         <div className="notice warning">
           <Clock3 size={19} />
           <div>
-            <strong>Hạn mức tính theo dự án Google Cloud</strong>
+            <strong>{t('Hạn mức tính theo dự án Google Cloud')}</strong>
             <p>
-              Các khóa cùng dự án dùng chung hạn mức. Nếu hết hạn mức, FoldToQuiz giữ tiến độ để bạn
-              tiếp tục sau.
+              {t(
+                'Các khóa cùng dự án dùng chung hạn mức. Nếu hết hạn mức, FoldToQuiz giữ tiến độ để bạn tiếp tục sau.',
+              )}
             </p>
           </div>
         </div>
       </section>
       <section className="panel">
-        <h2>Model tạo câu hỏi</h2>
+        <h2>{t('Model tạo câu hỏi')}</h2>
         <label className="field">
-          Tên model
+          {t('Tên model')}
           <input
             list="gemini-models"
             value={model}
@@ -1504,26 +1589,28 @@ function SettingsView({
             ))}
           </datalist>
           <span className="field-help">
-            Bấm “Kiểm tra” cạnh một khóa đã lưu để xem các model dự án có quyền dùng.
+            {t('Bấm “Kiểm tra” cạnh một khóa đã lưu để xem các model dự án có quyền dùng.')}
           </span>
         </label>
         <Button
           variant="secondary"
           disabled={!!busy || !model.trim() || state.job?.status === 'running'}
           onClick={() =>
-            task('Đang lưu model…', async () => {
+            task(t('Đang lưu model…'), async () => {
               setState(await api.saveSettings({ model }));
-              inform('Đã lưu model.');
+              inform(t('Đã lưu model.'));
             })
           }
         >
-          Lưu model
+          {t('Lưu model')}
         </Button>
       </section>
       <div className="privacy-line">
         <ShieldCheck size={20} />
         <p>
-          FoldToQuiz mã hóa khóa bằng cơ chế bảo vệ của Windows và giữ khóa ngoài các bộ đề xuất ra.
+          {t(
+            'FoldToQuiz mã hóa khóa bằng cơ chế bảo vệ của Windows và giữ khóa ngoài các bộ đề xuất ra.',
+          )}
         </p>
       </div>
     </div>
@@ -1560,84 +1647,84 @@ function DeckView({
     <>
       <button className="back-link" onClick={back}>
         <ArrowLeft size={16} />
-        Bộ đề của tôi
+        {t('Bộ đề của tôi')}
       </button>
       <div className="page-heading">
         <div>
-          <div className="eyebrow">{deck.isDemo ? 'BỘ ĐỀ MẪU' : 'BỘ ĐỀ CỦA BẠN'}</div>
+          <div className="eyebrow">{deck.isDemo ? t('BỘ ĐỀ MẪU') : t('BỘ ĐỀ CỦA BẠN')}</div>
           <div className="title-row">
             <h1>{deck.title}</h1>
             <button
               className="icon-button"
-              aria-label="Đổi tên bộ đề"
+              aria-label={t('Đổi tên bộ đề')}
               onClick={() => setEditTitle(true)}
             >
               <Pencil size={17} />
             </button>
           </div>
           <p>
-            {deck.questions.length} câu hỏi · {deck.fileName}
+            {deck.questions.length} {t('câu hỏi ·')} {deck.fileName}
           </p>
         </div>
         <Button
           variant="secondary"
           disabled={!!busy}
           onClick={() =>
-            task('Đang xuất bộ đề…', async () => {
+            task(t('Đang xuất bộ đề…'), async () => {
               if (await api.exportDeck(deck.id))
-                inform('Đã xuất bộ đề. Không bao gồm key hoặc tiến độ cá nhân.');
+                inform(t('Đã xuất bộ đề. Không bao gồm key hoặc tiến độ cá nhân.'));
             })
           }
         >
           <Download size={17} />
-          Xuất bộ đề
+          {t('Xuất bộ đề')}
         </Button>
       </div>
       {deck.session && !deck.session.submitted && (
         <div className="notice">
           <BookOpen size={21} />
           <div>
-            <strong>Bạn có một bài đang làm</strong>
+            <strong>{t('Bạn có một bài đang làm')}</strong>
             <p>
-              Đã trả lời {Object.keys(deck.session.answers).length}/
-              {deck.session.questionIds.length} câu. Tiến độ đã được lưu.
+              {t('Đã trả lời')} {Object.keys(deck.session.answers).length}/
+              {deck.session.questionIds.length} {t('câu. Tiến độ đã được lưu.')}
             </p>
           </div>
           <Button onClick={continueStudy}>
-            Học tiếp <ArrowRight size={16} />
+            {t('Học tiếp')} <ArrowRight size={16} />
           </Button>
         </div>
       )}
       <section aria-labelledby="study-modes-title" className="study-mode-section">
-        <h2 id="study-modes-title">Chọn cách ôn tập</h2>
+        <h2 id="study-modes-title">{t('Chọn cách ôn tập')}</h2>
         <div className="study-modes">
           <article className="study-mode practice-mode">
             <span className="mode-icon">
               <BookOpen size={25} />
             </span>
-            <h3>Luyện tập</h3>
-            <p>Biết đúng, sai ngay sau mỗi câu.</p>
+            <h3>{t('Luyện tập')}</h3>
+            <p>{t('Biết đúng, sai ngay sau mỗi câu.')}</p>
             <Button
               onClick={() => begin('practice')}
               disabled={!!busy}
-              aria-label="Bắt đầu luyện tập"
+              aria-label={t('Bắt đầu luyện tập')}
             >
-              Bắt đầu luyện tập <ArrowRight size={16} />
+              {t('Bắt đầu luyện tập')} <ArrowRight size={16} />
             </Button>
           </article>
           <article className="study-mode">
             <span className="mode-icon">
               <GraduationCap size={25} />
             </span>
-            <h3>Thi thử</h3>
-            <p>Làm hết bài rồi xem kết quả.</p>
+            <h3>{t('Thi thử')}</h3>
+            <p>{t('Làm hết bài rồi xem kết quả.')}</p>
             <Button
               variant="secondary"
               onClick={() => begin('exam')}
               disabled={!!busy}
-              aria-label="Bắt đầu thi thử"
+              aria-label={t('Bắt đầu thi thử')}
             >
-              Bắt đầu thi thử <ArrowRight size={16} />
+              {t('Bắt đầu thi thử')} <ArrowRight size={16} />
             </Button>
           </article>
           <article className="study-mode">
@@ -1645,15 +1732,15 @@ function DeckView({
               <RotateCcw size={25} />
             </span>
             <h3>
-              Ôn câu sai <span className="count-label">{wrong}</span>
+              {t('Ôn câu sai')} <span className="count-label">{wrong}</span>
             </h3>
             <p>
               {wrong
-                ? 'Làm lại các câu bạn từng trả lời sai.'
-                : 'Có thể ôn lại sau khi trả lời sai.'}
+                ? t('Làm lại các câu bạn từng trả lời sai.')
+                : t('Có thể ôn lại sau khi trả lời sai.')}
             </p>
             <Button variant="secondary" onClick={() => begin('wrong')} disabled={!!busy || !wrong}>
-              Ôn câu sai <ArrowRight size={16} />
+              {t('Ôn câu sai')} <ArrowRight size={16} />
             </Button>
           </article>
         </div>
@@ -1662,19 +1749,24 @@ function DeckView({
         <div className="notice warning">
           <ShieldCheck size={19} />
           <div>
-            <strong>Kiểm tra trước khi học</strong>
+            <strong>{t('Kiểm tra trước khi học')}</strong>
             <p>
-              Đối chiếu câu hỏi và đáp án với tài liệu gốc; có thể chỉnh sửa bên dưới.
+              {t('Đối chiếu câu hỏi và đáp án với tài liệu gốc; có thể chỉnh sửa bên dưới.')}
               {deck.questions.some((q) => q.needsReview) &&
-                ` Có ${deck.questions.filter((q) => q.needsReview).length} câu cần kiểm tra nguồn.`}
+                t(
+                  ' Có {0} câu cần kiểm tra nguồn.',
+                  deck.questions.filter((q) => q.needsReview).length,
+                )}
             </p>
           </div>
         </div>
       )}
       <section className="panel">
         <div className="section-heading">
-          <h2>Câu hỏi trong bộ đề</h2>
-          <span className="muted">{deck.questions.length} câu</span>
+          <h2>{t('Câu hỏi trong bộ đề')}</h2>
+          <span className="muted">
+            {deck.questions.length} {quantity('câu', deck.questions.length)}
+          </span>
         </div>
         <div className="question-list">
           {deck.questions.map((q, i) => (
@@ -1683,7 +1775,7 @@ function DeckView({
                 <span className="question-number">{i + 1}</span>
                 <span>
                   {q.text}
-                  {q.needsReview && <small className="review-tag">Cần kiểm tra nguồn</small>}
+                  {q.needsReview && <small className="review-tag">{t('Cần kiểm tra nguồn')}</small>}
                 </span>
                 <ChevronDown size={17} />
               </summary>
@@ -1699,13 +1791,13 @@ function DeckView({
                   ))}
                 </div>
                 <p>
-                  <strong>Giải thích: </strong>
+                  <strong>{t('Giải thích:')} </strong>
                   {q.explanation}
                 </p>
                 <Source question={q} />
                 <Button variant="ghost" onClick={() => setEditing(structuredClone(q))}>
                   <Pencil size={15} />
-                  Sửa câu hỏi
+                  {t('Sửa câu hỏi')}
                 </Button>
               </div>
             </details>
@@ -1713,7 +1805,7 @@ function DeckView({
         </div>
       </section>
       {editing && (
-        <Modal title="Sửa câu hỏi" onClose={() => setEditing(null)}>
+        <Modal title={t('Sửa câu hỏi')} onClose={() => setEditing(null)}>
           <QuestionEditor
             question={editing}
             index={deck.questions.findIndex((q) => q.id === editing.id)}
@@ -1726,14 +1818,14 @@ function DeckView({
               checked={!editing.needsReview}
               onChange={(e) => setEditing({ ...editing, needsReview: !e.target.checked })}
             />
-            Tôi đã kiểm tra câu hỏi và đáp án
+            {t('Tôi đã kiểm tra câu hỏi và đáp án')}
           </label>
           <p className="field-help">
-            Lưu chỉnh sửa sẽ xóa kết quả cũ của câu này và đặt lại bài đang làm.
+            {t('Lưu chỉnh sửa sẽ xóa kết quả cũ của câu này và đặt lại bài đang làm.')}
           </p>
           <div className="modal-actions">
             <Button variant="secondary" onClick={() => setEditing(null)}>
-              Hủy
+              {t('Hủy')}
             </Button>
             <Button
               disabled={
@@ -1743,7 +1835,7 @@ function DeckView({
                 editing.options.some((o) => !o.trim())
               }
               onClick={() =>
-                task('Đang lưu câu hỏi…', async () => {
+                task(t('Đang lưu câu hỏi…'), async () => {
                   const results = { ...deck.results };
                   delete results[editing.id];
                   await update({
@@ -1758,35 +1850,37 @@ function DeckView({
                 })
               }
             >
-              Lưu câu hỏi
+              {t('Lưu câu hỏi')}
             </Button>
           </div>
         </Modal>
       )}
       {editTitle && (
-        <Modal title="Đổi tên bộ đề" onClose={() => setEditTitle(false)}>
+        <Modal title={t('Đổi tên bộ đề')} onClose={() => setEditTitle(false)}>
           <label className="field">
-            Tên bộ đề
+            {t('Tên bộ đề')}
             <input maxLength={160} value={title} onChange={(e) => setTitle(e.target.value)} />
           </label>
           <div className="modal-actions">
             <Button
               disabled={!!busy || !title.trim()}
               onClick={() =>
-                task('Đang lưu tên…', async () => {
+                task(t('Đang lưu tên…'), async () => {
                   await update({ ...deck, title: title.trim() });
                   setEditTitle(false);
                 })
               }
             >
-              Lưu tên
+              {t('Lưu tên')}
             </Button>
           </div>
         </Modal>
       )}
       {replaceMode && (
-        <Modal title="Bắt đầu bài mới?" onClose={() => setReplaceMode(null)}>
-          <p>Bài đang làm sẽ được thay bằng bài mới. Lịch sử câu đúng, sai vẫn được giữ lại.</p>
+        <Modal title={t('Bắt đầu bài mới?')} onClose={() => setReplaceMode(null)}>
+          <p>
+            {t('Bài đang làm sẽ được thay bằng bài mới. Lịch sử câu đúng, sai vẫn được giữ lại.')}
+          </p>
           <div className="modal-actions">
             <Button
               variant="secondary"
@@ -1795,7 +1889,7 @@ function DeckView({
                 continueStudy();
               }}
             >
-              Tiếp tục bài cũ
+              {t('Tiếp tục bài cũ')}
             </Button>
             <Button
               onClick={() => {
@@ -1804,7 +1898,7 @@ function DeckView({
                 void start(deck, mode);
               }}
             >
-              Bắt đầu bài mới
+              {t('Bắt đầu bài mới')}
             </Button>
           </div>
         </Modal>
@@ -1817,16 +1911,16 @@ function Source({ question: q }: { question: Question }) {
     <details className="source-box">
       <summary>
         <FileText size={15} />
-        {q.sourceLabel || 'Nguồn tài liệu'}
+        {q.sourceLabel || t('Nguồn tài liệu')}
         <ChevronDown size={14} />
       </summary>
       <SourceImages ids={q.sourceAssetIds} />
       <blockquote>
-        {q.sourceQuote || 'Chưa xác minh được trích đoạn nguồn. Hãy đối chiếu tài liệu gốc.'}
+        {q.sourceQuote || t('Chưa xác minh được trích đoạn nguồn. Hãy đối chiếu tài liệu gốc.')}
       </blockquote>
       {q.answerEvidence && (
         <p className="answer-evidence">
-          <strong>Vị trí đáp án gốc:</strong> {q.answerEvidence.label}
+          <strong>{t('Vị trí đáp án gốc:')}</strong> {q.answerEvidence.label}
           <br />
           {q.answerEvidence.text}
         </p>
@@ -1856,10 +1950,10 @@ function StudyView({ deck, busy, task, update, back, start }: DeckProps) {
   const formatAnswer = (question: Question, value: Selection | undefined) =>
     selection(value)
       .map((i) => letters[i] + '. ' + question.options[i])
-      .join(' · ') || 'Chưa trả lời';
+      .join(' · ') || t('Chưa trả lời');
   async function submitAnswer(value: Selection) {
     if (busy || reveal) return;
-    await task('Đang lưu câu trả lời…', async () => {
+    await task(t('Đang lưu câu trả lời…'), async () => {
       const next = { ...session, answers: { ...session.answers, [q.id]: value } };
       const results = { ...deck.results };
       if (session.mode !== 'exam')
@@ -1881,15 +1975,15 @@ function StudyView({ deck, busy, task, update, back, start }: DeckProps) {
     const values = draftPicks.includes(index)
       ? draftPicks.filter((i) => i !== index)
       : [...draftPicks, index].sort((a, b) => a - b);
-    await task('Đang lưu lựa chọn…', () =>
+    await task(t('Đang lưu lựa chọn…'), () =>
       update({ ...deck, session: { ...session, drafts: { ...session.drafts, [q.id]: values } } }),
     );
   }
   async function navigate(index: number) {
-    await task('Đang lưu tiến độ…', () => update({ ...deck, session: { ...session, index } }));
+    await task(t('Đang lưu tiến độ…'), () => update({ ...deck, session: { ...session, index } }));
   }
   async function finish() {
-    await task('Đang lưu kết quả…', async () => {
+    await task(t('Đang lưu kết quả…'), async () => {
       const results = { ...deck.results };
       if (session.mode === 'exam')
         for (const question of questions) {
@@ -1914,43 +2008,47 @@ function StudyView({ deck, busy, task, update, back, start }: DeckProps) {
       <div className="narrow-page">
         <button className="back-link" onClick={back}>
           <ArrowLeft size={16} />
-          Về bộ đề
+          {t('Về bộ đề')}
         </button>
         <section className="panel result-panel">
           <span className="result-icon">
             <GraduationCap size={38} />
           </span>
-          <span className="eyebrow">ĐÃ HOÀN THÀNH</span>
-          <h1>Thêm một bước tiến!</h1>
+          <span className="eyebrow">{t('ĐÃ HOÀN THÀNH')}</span>
+          <h1>{t('Thêm một bước tiến!')}</h1>
           <p>{deck.title}</p>
           <div className="result-score">
             {score}
             <span> / {questions.length}</span>
           </div>
-          <p>câu trả lời đúng · {Math.round((score / questions.length) * 100)}%</p>
+          <p>
+            {t('câu trả lời đúng ·')} {Math.round((score / questions.length) * 100)}%
+          </p>
           <div className="result-stats">
             <span>
               <CheckCircle2 size={17} />
-              {score} đúng
+              {score} {t('đúng')}
             </span>
             <span>
               <XCircle size={17} />
-              {answered - score} sai
+              {answered - score} {t('sai')}
             </span>
-            <span>{questions.length - answered} chưa trả lời</span>
+            <span>
+              {questions.length - answered} {t('chưa trả lời')}
+            </span>
           </div>
           <div className="button-row centered">
             <Button onClick={() => void start(deck, 'practice')}>
               <RotateCcw size={17} />
-              Luyện lại
+              {t('Luyện lại')}
             </Button>
             <Button variant="secondary" onClick={back}>
-              Về bộ đề
+              {t('Về bộ đề')}
             </Button>
           </div>
         </section>
         <section className="panel">
-          <h2>Xem lại bài làm</h2>
+          <h2>{t('Xem lại bài làm')}</h2>
           {questions.map((question, i) => {
             const answer = effectiveAnswers[question.id];
             return (
@@ -1966,10 +2064,11 @@ function StudyView({ deck, busy, task, update, back, start }: DeckProps) {
                 </summary>
                 <div className="question-preview-body">
                   <p>
-                    Bạn chọn: <strong>{formatAnswer(question, answer)}</strong>
+                    {t('Bạn chọn:')} <strong>{formatAnswer(question, answer)}</strong>
                   </p>
                   <p className="text-green">
-                    Đáp án đúng: <strong>{formatAnswer(question, correctAnswers(question))}</strong>
+                    {t('Đáp án đúng:')}{' '}
+                    <strong>{formatAnswer(question, correctAnswers(question))}</strong>
                   </p>
                   <p>{question.explanation}</p>
                   <Source question={question} />
@@ -1983,38 +2082,40 @@ function StudyView({ deck, busy, task, update, back, start }: DeckProps) {
   if (!q)
     return (
       <div className="empty">
-        <h2>Bài làm chưa có câu hỏi hợp lệ.</h2>
-        <Button onClick={back}>Về bộ đề</Button>
+        <h2>{t('Bài làm chưa có câu hỏi hợp lệ.')}</h2>
+        <Button onClick={back}>{t('Về bộ đề')}</Button>
       </div>
     );
   return (
     <>
       <button className="back-link" onClick={back}>
         <ArrowLeft size={16} />
-        Lưu và về bộ đề
+        {t('Lưu và về bộ đề')}
       </button>
       <div className="study-header">
         <div>
           <span className="eyebrow">
             {session.mode === 'exam'
-              ? 'THI THỬ'
+              ? t('THI THỬ')
               : session.mode === 'wrong'
-                ? 'ÔN CÂU SAI'
-                : 'LUYỆN TẬP'}
+                ? t('ÔN CÂU SAI')
+                : t('LUYỆN TẬP')}
           </span>
           <h1>{deck.title}</h1>
         </div>
         <Button variant="secondary" disabled={!!busy} onClick={() => setConfirm(true)}>
-          {session.mode === 'exam' ? 'Nộp bài' : 'Kết thúc'} <CheckCheck size={17} />
+          {session.mode === 'exam' ? t('Nộp bài') : t('Kết thúc')} <CheckCheck size={17} />
         </Button>
       </div>
       <div className="study-layout">
         <section className="panel question-panel">
           <div className="question-top">
             <span>
-              Câu <strong>{session.index + 1}</strong> / {questions.length}
+              {t('Câu')} <strong>{session.index + 1}</strong> / {questions.length}
             </span>
-            <span>{answered} câu đã trả lời</span>
+            <span>
+              {answered} {t('câu đã trả lời')}
+            </span>
           </div>
           <div className="progress-track">
             <div style={{ width: `${(answered / questions.length) * 100}%` }} />
@@ -2024,9 +2125,9 @@ function StudyView({ deck, busy, task, update, back, start }: DeckProps) {
           <QuestionImage question={q} />
           {multiple(q) && (
             <p className="multi-instruction">
-              Chọn tất cả đáp án đúng, rồi bấm{' '}
-              {session.mode === 'exam' ? 'Ghi nhận đáp án' : 'Kiểm tra đáp án'}. Chọn đủ và không
-              chọn thừa mới tính đúng.
+              {t('Chọn tất cả đáp án đúng, rồi bấm')}{' '}
+              {session.mode === 'exam' ? t('Ghi nhận đáp án') : t('Kiểm tra đáp án')}
+              {t('. Chọn đủ và không chọn thừa mới tính đúng.')}
             </p>
           )}
           <div className="answer-options">
@@ -2070,7 +2171,7 @@ function StudyView({ deck, busy, task, update, back, start }: DeckProps) {
               disabled={!!busy || !draftPicks.length}
               onClick={() => void submitAnswer(draftPicks)}
             >
-              {session.mode === 'exam' ? 'Ghi nhận đáp án' : 'Kiểm tra đáp án'}
+              {session.mode === 'exam' ? t('Ghi nhận đáp án') : t('Kiểm tra đáp án')}
             </Button>
           )}
           {reveal && (
@@ -2081,8 +2182,8 @@ function StudyView({ deck, busy, task, update, back, start }: DeckProps) {
               <strong>
                 {isCorrect(q, chosen) ? <CheckCircle2 size={20} /> : <XCircle size={20} />}{' '}
                 {isCorrect(q, chosen)
-                  ? 'Chính xác!'
-                  : 'Chưa đúng. Đáp án đúng: ' +
+                  ? t('Chính xác!')
+                  : t('Chưa đúng. Đáp án đúng: ') +
                     correctAnswers(q)
                       .map((i) => letters[i])
                       .join(', ') +
@@ -2090,7 +2191,7 @@ function StudyView({ deck, busy, task, update, back, start }: DeckProps) {
               </strong>
               <p>{q.explanation}</p>
               {q.needsReview && (
-                <p className="text-amber">Câu này cần kiểm tra lại nguồn và đáp án.</p>
+                <p className="text-amber">{t('Câu này cần kiểm tra lại nguồn và đáp án.')}</p>
               )}
               <Source question={q} />
             </div>
@@ -2102,29 +2203,29 @@ function StudyView({ deck, busy, task, update, back, start }: DeckProps) {
               onClick={() => void navigate(session.index - 1)}
             >
               <ArrowLeft size={16} />
-              Câu trước
+              {t('Câu trước')}
             </Button>
             {session.index < questions.length - 1 ? (
               <Button disabled={!!busy} onClick={() => void navigate(session.index + 1)}>
-                Câu tiếp <ArrowRight size={16} />
+                {t('Câu tiếp')} <ArrowRight size={16} />
               </Button>
             ) : (
               <Button disabled={!!busy} onClick={() => setConfirm(true)}>
-                {session.mode === 'exam' ? 'Nộp bài' : 'Xem kết quả'}
+                {session.mode === 'exam' ? t('Nộp bài') : t('Xem kết quả')}
                 <CheckCheck size={17} />
               </Button>
             )}
           </div>
         </section>
         <aside className="panel question-map">
-          <h3>Danh sách câu hỏi</h3>
+          <h3>{t('Danh sách câu hỏi')}</h3>
           <div className="question-map-grid">
             {questions.map((item, i) => {
               const answer = effectiveAnswers[item.id];
               return (
                 <button
                   key={item.id}
-                  aria-label={`Đến câu ${i + 1}`}
+                  aria-label={t('Đến câu {0}', i + 1)}
                   aria-current={i === session.index ? 'step' : undefined}
                   className={`${i === session.index ? 'current' : ''} ${answer !== undefined ? (session.mode === 'exam' ? 'filled' : isCorrect(item, answer) ? 'good' : 'bad') : ''}`}
                   disabled={!!busy}
@@ -2137,28 +2238,28 @@ function StudyView({ deck, busy, task, update, back, start }: DeckProps) {
           </div>
           <p>
             <span className="status-dot connected" />
-            Tiến độ được tự động lưu.
+            {t('Tiến độ được tự động lưu.')}
           </p>
-          {session.mode === 'exam' && <p>Đáp án và giải thích sẽ hiện sau khi nộp bài.</p>}
+          {session.mode === 'exam' && <p>{t('Đáp án và giải thích sẽ hiện sau khi nộp bài.')}</p>}
         </aside>
       </div>
       {confirm && (
         <Modal
-          title={session.mode === 'exam' ? 'Nộp bài thi thử?' : 'Kết thúc bài ôn?'}
+          title={session.mode === 'exam' ? t('Nộp bài thi thử?') : t('Kết thúc bài ôn?')}
           onClose={() => setConfirm(false)}
         >
           <p>
-            Bạn đã trả lời {answered}/{questions.length} câu.
+            {t('Bạn đã trả lời')} {answered}/{questions.length} {t('câu.')}
             {answered < questions.length
-              ? ' Các câu chưa trả lời sẽ được tính là chưa hoàn thành.'
+              ? t(' Các câu chưa trả lời sẽ được tính là chưa hoàn thành.')
               : ''}
           </p>
           <div className="modal-actions">
             <Button variant="secondary" onClick={() => setConfirm(false)}>
-              Làm tiếp
+              {t('Làm tiếp')}
             </Button>
             <Button disabled={!!busy} onClick={() => void finish()}>
-              Xem kết quả
+              {t('Xem kết quả')}
             </Button>
           </div>
         </Modal>

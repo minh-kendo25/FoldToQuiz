@@ -1,3 +1,4 @@
+import { t } from '../shared/i18n.js';
 import {
   ArrowUpRight,
   CheckCircle2,
@@ -23,60 +24,67 @@ export function UpdatePanel({ update, blocked, close, run }: PanelProps) {
   const { status } = update;
   return (
     <>
-      <p className="update-version">Phiên bản đang dùng · {version}</p>
+      <p className="update-version">
+        {t('Phiên bản đang dùng ·')} {version}
+      </p>
       <div className="update-info" role="status">
         {status === 'manual' && (
           <p>
-            Bản cài Windows hỗ trợ cập nhật trong ứng dụng. Với bản portable, hãy tải bản mới trên
-            GitHub.
+            {t(
+              'Bản cài Windows hỗ trợ cập nhật trong ứng dụng. Với bản portable, hãy tải bản mới trên GitHub.',
+            )}
           </p>
         )}
         {(status === 'idle' || status === 'checking') && (
           <span>
-            <LoaderCircle size={18} className="spin" /> Đang kiểm tra phiên bản…
+            <LoaderCircle size={18} className="spin" /> {t('Đang kiểm tra phiên bản…')}
           </span>
         )}
         {status === 'current' && (
           <span>
-            <CheckCircle2 size={18} /> Bạn đang dùng phiên bản mới nhất.
+            <CheckCircle2 size={18} /> {t('Bạn đang dùng phiên bản mới nhất.')}
           </span>
         )}
         {status === 'error' && <p>{update.message}</p>}
         {status === 'available' && (
           <>
             <span>
-              <Download size={18} /> Có bản mới {update.version}
+              <Download size={18} /> {t('Có bản mới')} {update.version}
             </span>
             <p>
-              Bạn có thể tiếp tục học trong lúc tải. FoldToQuiz ưu tiên tải phần thay đổi. Nếu cần
-              tải cả bộ cài, dung lượng khoảng {Math.ceil(update.size / 1_000_000)} MB.
+              {t(
+                'Bạn có thể tiếp tục học trong lúc tải. FoldToQuiz ưu tiên tải phần thay đổi. Nếu cần tải cả bộ cài, dung lượng khoảng',
+              )}{' '}
+              {Math.ceil(update.size / 1_000_000)} MB.
             </p>
           </>
         )}
         {status === 'downloading' && (
           <>
             <span>
-              Đang tải bản {update.version} · {update.percent}%
+              {t('Đang tải bản')} {update.version} · {update.percent}%
             </span>
-            <progress value={update.percent} max={100} aria-label="Tiến độ tải bản cập nhật" />
-            <p>Bạn có thể đóng hộp thoại này và tiếp tục học.</p>
+            <progress value={update.percent} max={100} aria-label={t('Tiến độ tải bản cập nhật')} />
+            <p>{t('Bạn có thể đóng hộp thoại này và tiếp tục học.')}</p>
           </>
         )}
         {status === 'ready' && (
           <>
             <span>
-              <ShieldCheck size={18} /> Đã xác minh bản {update.version}
+              <ShieldCheck size={18} /> {t('Đã xác minh bản')} {update.version}
             </span>
             <p>
               {blocked
-                ? 'Hãy chờ thao tác đang chạy hoàn tất hoặc tạm dừng tạo đề trước khi cập nhật.'
-                : 'Hãy lưu các chỉnh sửa còn dang dở. FoldToQuiz sẽ đóng, cài bản mới rồi tự mở lại.'}
+                ? t('Hãy chờ thao tác đang chạy hoàn tất hoặc tạm dừng tạo đề trước khi cập nhật.')
+                : t(
+                    'Hãy lưu các chỉnh sửa còn dang dở. FoldToQuiz sẽ đóng, cài bản mới rồi tự mở lại.',
+                  )}
             </p>
           </>
         )}
         {status === 'installing' && (
           <span>
-            <LoaderCircle size={18} className="spin" /> Đang lưu tiến độ và chuẩn bị cài đặt…
+            <LoaderCircle size={18} className="spin" /> {t('Đang lưu tiến độ và chuẩn bị cài đặt…')}
           </span>
         )}
       </div>
@@ -89,25 +97,25 @@ export function UpdatePanel({ update, blocked, close, run }: PanelProps) {
           )}
           {status === 'error' && (
             <Button variant="secondary" onClick={() => run(api.checkUpdate)}>
-              <RefreshCw size={16} /> Thử lại
+              <RefreshCw size={16} /> {t('Thử lại')}
             </Button>
           )}
           {status === 'available' && (
-            <Button onClick={() => run(api.downloadUpdate)}>Tải bản cập nhật</Button>
+            <Button onClick={() => run(api.downloadUpdate)}>{t('Tải bản cập nhật')}</Button>
           )}
           {status === 'ready' && (
             <>
               <Button variant="secondary" onClick={close}>
-                Để sau
+                {t('Để sau')}
               </Button>
               <Button disabled={blocked} onClick={() => run(api.installUpdate)}>
-                <RefreshCw size={16} /> Cài và mở lại
+                <RefreshCw size={16} /> {t('Cài và mở lại')}
               </Button>
             </>
           )}
           {['manual', 'downloading', 'checking', 'current'].includes(status) && (
             <Button variant="secondary" onClick={close}>
-              Đóng cửa sổ
+              {t('Đóng cửa sổ')}
             </Button>
           )}
         </div>

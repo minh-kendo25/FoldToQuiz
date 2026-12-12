@@ -1,3 +1,4 @@
+import { t, setLanguage, currentLanguage } from '../shared/i18n.js';
 import { aiSources } from '../shared/request-plan.js';
 import { app, BrowserWindow, dialog, ipcMain, Menu, safeStorage, shell, clipboard } from 'electron';
 import path from 'node:path';
@@ -10,6 +11,7 @@ import {
   deckSchema,
   generationOptionsSchema,
   settingsSchema,
+  languageSchema,
   questionSchema,
   type DocumentData,
   type Job,
@@ -45,7 +47,7 @@ const idSchema = z.string().min(1).max(100);
 let documentController: AbortController | null = null;
 async function readDocument(file: string) {
   if (documentController)
-    throw new Error('Đang đọc một tài liệu khác. Hãy đợi hoặc dừng đọc trước.');
+    throw new Error(t('Đang đọc một tài liệu khác. Hãy đợi hoặc dừng đọc trước.'));
   documentController = new AbortController();
   try {
     const doc = await parseDocument(file, {
@@ -59,14 +61,16 @@ async function readDocument(file: string) {
     documents.set(doc.id, doc);
     return doc;
   } catch (error) {
-    if (documentController.signal.aborted) throw new Error('Đã dừng đọc tài liệu.');
+    if (documentController.signal.aborted) throw new Error(t('Đã dừng đọc tài liệu.'));
     const failure = error as NodeJS.ErrnoException;
     if (failure.code === 'ENOENT') {
       if (failure.path?.includes('app.asar.unpacked'))
         throw new Error(
-          'Một thành phần của ứng dụng đang bị thiếu. Hãy dùng bản FoldToQuiz mới nhất và đóng các bản portable cũ trước khi mở lại.',
+          t(
+            'Một thành phần của ứng dụng đang bị thiếu. Hãy dùng bản FoldToQuiz mới nhất và đóng các bản portable cũ trước khi mở lại.',
+          ),
         );
-      throw new Error('Không tìm thấy tài liệu tại vị trí đã chọn. Hãy chọn lại file.');
+      throw new Error(t('Không tìm thấy tài liệu tại vị trí đã chọn. Hãy chọn lại file.'));
     }
     throw error;
   } finally {
@@ -86,7 +90,9 @@ async function decryptKey(encrypted: string) {
     }
     return decrypted.result;
   } catch {
-    throw new Error('Không giải mã được key trên tài khoản Windows này. Hãy xóa và thêm lại key.');
+    throw new Error(
+      t('Không giải mã được key trên tài khoản Windows này. Hãy xóa và thêm lại key.'),
+    );
   }
 }
 function notify(job: Job) {
@@ -100,7 +106,7 @@ function notify(job: Job) {
 }
 async function runJob() {
   const job = store.data.job;
-  if (!job || job.status === 'done') throw new Error('Không có phiên tạo đề để tiếp tục.');
+  if (!job || job.status === 'done') throw new Error(t('Không có phiên tạo đề để tiếp tục.'));
   controller = new AbortController();
   const signal = controller.signal;
   job.status = 'running';
@@ -118,17 +124,19 @@ async function runJob() {
           if (usedImages.has(id)) continue;
           usedImages.add(id);
           const data = await media.get(id);
-          if (!data) throw Error('Thiếu ảnh nguồn; chọn lại tài liệu trước khi nhận dạng AI.');
+          if (!data) throw Error(t('Thiếu ảnh nguồn; chọn lại tài liệu trước khi nhận dạng AI.'));
           imageBytes += Math.ceil(data.length * 0.75);
           if (imageBytes > 6_000_000)
-            throw Error('Ảnh cho một lượt vượt 6 MB. Hãy chia tài liệu nhỏ hơn trước khi dùng AI.');
+            throw Error(
+              t('Ảnh cho một lượt vượt 6 MB. Hãy chia tài liệu nhỏ hơn trước khi dùng AI.'),
+            );
           images.push({ label: unit.label, data });
         }
       const value = await gemini.generate(
         store.data.settings.model,
         units,
         job.counts[job.next],
-        job.options,
+        { ...job.options, language: job.language ?? 'vi' },
         signal,
         (message) => {
           job.message = message;
@@ -164,18 +172,21 @@ async function runJob() {
     store.data.decks.unshift(deck);
     job.status = 'done';
     job.deckId = deck.id;
-    job.message = `Đã tạo ${deck.questions.length} câu hỏi. Hãy kiểm tra đáp án trước khi học.`;
+    job.message = t(
+      'Đã tạo {0} câu hỏi. Hãy kiểm tra đáp án trước khi học.',
+      deck.questions.length,
+    );
     await store.save();
     notify(job);
   } catch (error) {
     job.status = 'paused';
     job.message = signal.aborted
-      ? 'Đã tạm dừng. Các phần hoàn thành được lưu lại.'
+      ? t('Đã tạm dừng. Các phần hoàn thành được lưu lại.')
       : error instanceof z.ZodError
-        ? 'Câu hỏi AI chưa đúng định dạng. Bấm Tiếp tục để thử lại phần này.'
+        ? t('Câu hỏi AI chưa đúng định dạng. Bấm Tiếp tục để thử lại phần này.')
         : error instanceof Error
           ? error.message
-          : 'Chưa tạo được câu hỏi. Hãy thử lại.';
+          : t('Chưa tạo được câu hỏi. Hãy thử lại.');
     await store.save();
     notify(job);
   } finally {
@@ -183,16 +194,16 @@ async function runJob() {
   }
 }
 function launchJob() {
-  if (activeRun) throw new Error('Đang có một phiên tạo đề chạy.');
+  if (activeRun) throw new Error(t('Đang có một phiên tạo đề chạy.'));
   if (!store.data.job || store.data.job.status === 'done')
-    throw new Error('Không có phiên tạo đề để tiếp tục.');
+    throw new Error(t('Không có phiên tạo đề để tiếp tục.'));
   activeRun = runJob().finally(() => {
     activeRun = null;
   });
   void activeRun.catch(() => {
     dialog.showErrorBox(
-      'Không lưu được tiến độ',
-      'Kiểm tra dung lượng ổ đĩa và quyền ghi dữ liệu của ứng dụng.',
+      t('Không lưu được tiến độ'),
+      t('Kiểm tra dung lượng ổ đĩa và quyền ghi dữ liệu của ứng dụng.'),
     );
   });
 }
@@ -203,9 +214,9 @@ function register(updates: Updates) {
         event.sender.id !== window.webContents.id ||
         event.senderFrame !== window.webContents.mainFrame
       )
-        throw new Error('Yêu cầu không hợp lệ.');
+        throw new Error(t('Yêu cầu không hợp lệ.'));
       if (updates.state.status === 'installing' && channel !== 'update:state')
-        throw new Error('Đang cài bản cập nhật.');
+        throw new Error(t('Đang cài bản cập nhật.'));
       return handler(arg);
     });
   }
@@ -215,7 +226,7 @@ function register(updates: Updates) {
   handle('update:download', () => updates.download());
   handle('update:install', () => {
     if (activeRun || documentController)
-      throw new Error('Hãy đợi đọc xong tài liệu hoặc tạm dừng tạo đề trước khi cập nhật.');
+      throw new Error(t('Hãy đợi đọc xong tài liệu hoặc tạm dừng tạo đề trước khi cập nhật.'));
     return updates.install(() => store.save());
   });
   handle('asset:get', async (input) => {
@@ -239,14 +250,14 @@ function register(updates: Updates) {
   handle('keys:paste', async () => {
     const text = await clipboard.readText();
     if (text.length > MAX_KEY_INPUT)
-      throw new Error('Danh sách quá dài. Hãy dán tối đa 50 khóa mỗi lần.');
+      throw new Error(t('Danh sách quá dài. Hãy dán tối đa 50 khóa mỗi lần.'));
     return text;
   });
   handle('document:choose', async () => {
     const result = await dialog.showOpenDialog(window, {
-      title: 'Chọn tài liệu ôn tập',
+      title: t('Chọn tài liệu ôn tập'),
       properties: ['openFile'],
-      filters: [{ name: 'Tài liệu', extensions: ['pdf', 'docx', 'pptx', 'txt'] }],
+      filters: [{ name: t('Tài liệu'), extensions: ['pdf', 'docx', 'pptx', 'txt'] }],
     });
     if (result.canceled) return null;
     return readDocument(result.filePaths[0]);
@@ -267,14 +278,16 @@ function register(updates: Updates) {
       })
       .parse(input);
     const doc = documents.get(value.documentId);
-    if (!doc || !doc.units[value.index]) throw new Error('Chọn lại tài liệu trước.');
+    if (!doc || !doc.units[value.index]) throw new Error(t('Chọn lại tài liệu trước.'));
     const units = doc.units.map((u, i) =>
       i === value.index
         ? {
             ...u,
             text: value.text,
             confidence: undefined,
-            label: u.label.replace(/ · Đã sửa chữ$/, '').slice(0, 180) + ' · Đã sửa chữ',
+            label:
+              u.label.replace(/ · (?:Đã sửa chữ|Edited text)$/, '').slice(0, 180) +
+              t(' · Đã sửa chữ'),
           }
         : u,
     );
@@ -282,14 +295,14 @@ function register(updates: Updates) {
       (n, u) => n + u.text.length + (u.frame?.caption.length ?? 0),
       0,
     );
-    if (characters > 600000) throw new Error('Văn bản tối đa 600.000 ký tự.');
+    if (characters > 600000) throw new Error(t('Văn bản tối đa 600.000 ký tự.'));
     const updated = { ...doc, units, characters };
     documents.set(doc.id, updated);
     return updated;
   });
   handle('offline:extract', (input) => {
     const doc = documents.get(idSchema.parse(input));
-    if (!doc) throw new Error('Chọn lại tài liệu trước.');
+    if (!doc) throw new Error(t('Chọn lại tài liệu trước.'));
     return extractOffline(doc);
   });
   handle('offline:save', async (input) => {
@@ -301,7 +314,7 @@ function register(updates: Updates) {
       })
       .parse(input);
     const doc = documents.get(value.documentId);
-    if (!doc) throw new Error('Chọn lại tài liệu trước.');
+    if (!doc) throw new Error(t('Chọn lại tài liệu trước.'));
     const deck = deckSchema.parse({
       id: randomUUID(),
       title: value.title,
@@ -321,12 +334,12 @@ function register(updates: Updates) {
     return { state: store.state(), deckId: deck.id };
   });
   handle('keys:add', async (input) => {
-    if (activeRun) throw new Error('Tạm dừng tạo đề trước khi sửa khóa API.');
+    if (activeRun) throw new Error(t('Tạm dừng tạo đề trước khi sửa khóa API.'));
     const value = z
       .object({ text: z.string().max(MAX_KEY_INPUT), project: z.string().trim().max(100) })
       .parse(input);
     if (!(await safeStorage.isAsyncEncryptionAvailable()))
-      throw new Error('Windows chưa cung cấp mã hóa an toàn. Không lưu key dưới dạng văn bản.');
+      throw new Error(t('Windows chưa cung cấp mã hóa an toàn. Không lưu key dưới dạng văn bản.'));
     const { keys, duplicates } = prepareKeyImport(
       value.text,
       await Promise.all(store.data.keys.map((k) => decryptKey(k.encrypted))),
@@ -347,32 +360,44 @@ function register(updates: Updates) {
     return { state: store.state(), added: keys.length, duplicates };
   });
   handle('keys:remove', async (input) => {
-    if (activeRun) throw new Error('Tạm dừng tạo đề trước khi xóa key.');
+    if (activeRun) throw new Error(t('Tạm dừng tạo đề trước khi xóa key.'));
     const id = idSchema.parse(input);
     store.data.keys = store.data.keys.filter((k) => k.id !== id);
     await store.save();
     return store.state();
   });
   handle('keys:check', async (input) => {
-    if (activeRun) throw new Error('Tạm dừng tạo đề trước khi kiểm tra key.');
+    if (activeRun) throw new Error(t('Tạm dừng tạo đề trước khi kiểm tra key.'));
     const key = store.data.keys.find((k) => k.id === idSchema.parse(input));
-    if (!key) throw new Error('Không tìm thấy key.');
+    if (!key) throw new Error(t('Không tìm thấy key.'));
     return gemini.check(key);
   });
+  handle('settings:language', async (input) => {
+    const next = languageSchema.parse(input);
+    const previous = store.data.settings.language;
+    store.data.settings.language = next;
+    try {
+      await store.save();
+      setLanguage(next);
+    } catch (error) {
+      store.data.settings.language = previous;
+      throw error;
+    }
+  });
   handle('settings:save', async (input) => {
-    if (activeRun) throw new Error('Tạm dừng tạo đề trước khi đổi model.');
-    store.data.settings = settingsSchema.parse(input);
+    if (activeRun) throw new Error(t('Tạm dừng tạo đề trước khi đổi model.'));
+    store.data.settings.model = settingsSchema.parse(input).model;
     await store.save();
     return store.state();
   });
   handle('job:start', async (input) => {
-    if (activeRun) throw new Error('Đang có một phiên tạo đề.');
+    if (activeRun) throw new Error(t('Đang có một phiên tạo đề.'));
     if (store.data.job && store.data.job.status !== 'done')
-      throw new Error('Tiếp tục hoặc bỏ phiên tạo đề cũ trước khi tạo bộ đề mới.');
+      throw new Error(t('Tiếp tục hoặc bỏ phiên tạo đề cũ trước khi tạo bộ đề mới.'));
     const value = z.object({ documentId: idSchema, options: generationOptionsSchema }).parse(input);
     const document = documents.get(value.documentId);
-    if (!document) throw new Error('Chọn lại tài liệu để bắt đầu.');
-    if (!store.data.keys.length) throw new Error('Thêm khóa API trong Cài đặt Gemini trước.');
+    if (!document) throw new Error(t('Chọn lại tài liệu để bắt đầu.'));
+    if (!store.data.keys.length) throw new Error(t('Thêm khóa API trong Cài đặt Gemini trước.'));
     const allocation = allocateChunks(
       splitSources(aiSources(document, value.options.mode)),
       value.options.count,
@@ -381,11 +406,12 @@ function register(updates: Updates) {
       id: randomUUID(),
       document,
       options: value.options,
+      language: currentLanguage(),
       ...allocation,
       next: 0,
       questions: [],
       status: 'paused',
-      message: 'Đang chuẩn bị…',
+      message: t('Đang chuẩn bị…'),
     };
     await store.save();
     launchJob();
@@ -396,7 +422,7 @@ function register(updates: Updates) {
     await activeRun;
   });
   handle('job:discard', async () => {
-    if (activeRun) throw new Error('Tạm dừng trước khi bỏ phiên tạo đề.');
+    if (activeRun) throw new Error(t('Tạm dừng trước khi bỏ phiên tạo đề.'));
     store.data.job = null;
     await store.save();
     return store.state();
@@ -404,7 +430,7 @@ function register(updates: Updates) {
   handle('deck:save', async (input) => {
     const deck = deckSchema.parse(input);
     const i = store.data.decks.findIndex((d) => d.id === deck.id);
-    if (i === -1) throw new Error('Không tìm thấy bộ đề.');
+    if (i === -1) throw new Error(t('Không tìm thấy bộ đề.'));
     store.data.decks[i] = deck;
     await store.save();
     return store.state();
@@ -422,9 +448,9 @@ function register(updates: Updates) {
   });
   handle('deck:export', async (input) => {
     const deck = store.data.decks.find((d) => d.id === idSchema.parse(input));
-    if (!deck) throw new Error('Không tìm thấy bộ đề.');
+    if (!deck) throw new Error(t('Không tìm thấy bộ đề.'));
     const result = await dialog.showSaveDialog(window, {
-      title: 'Xuất bộ đề',
+      title: t('Xuất bộ đề'),
       defaultPath: deck.title.replace(/[<>:"/\\|?*]/g, '_') + '.n2q.json',
       filters: [{ name: 'FoldToQuiz', extensions: ['json'] }],
     });
@@ -451,13 +477,13 @@ function register(updates: Updates) {
   });
   handle('deck:import', async () => {
     const result = await dialog.showOpenDialog(window, {
-      title: 'Nhập bộ đề FoldToQuiz',
+      title: t('Nhập bộ đề FoldToQuiz'),
       properties: ['openFile'],
-      filters: [{ name: 'Bộ đề FoldToQuiz', extensions: ['json'] }],
+      filters: [{ name: t('Bộ đề FoldToQuiz'), extensions: ['json'] }],
     });
     if (result.canceled) return null;
     if ((await stat(result.filePaths[0])).size > 60 * 1024 * 1024)
-      throw new Error('Bộ đề nhập tối đa 60 MB, gồm ảnh nguồn.');
+      throw new Error(t('Bộ đề nhập tối đa 60 MB, gồm ảnh nguồn.'));
     let deck;
     try {
       const raw = JSON.parse(await readFile(result.filePaths[0], 'utf8'));
@@ -472,11 +498,11 @@ function register(updates: Updates) {
       });
       for (const asset of Object.values(deck.assets ?? {})) {
         if (typeof raw.media?.[asset.id] !== 'string')
-          throw new Error('Thiếu ảnh nguồn trong bộ đề.');
+          throw new Error(t('Thiếu ảnh nguồn trong bộ đề.'));
         await media.import(asset, raw.media[asset.id]);
       }
     } catch {
-      throw new Error('File không phải bộ đề FoldToQuiz hợp lệ.');
+      throw new Error(t('File không phải bộ đề FoldToQuiz hợp lệ.'));
     }
     store.data.decks.unshift(deck);
     await store.save();
@@ -497,6 +523,7 @@ app.whenReady().then(async () => {
   try {
     store = new Store(app.getPath('userData'));
     await store.load();
+    setLanguage(store.data.settings.language ?? 'vi');
     media = new MediaStore(app.getPath('userData'));
     await media
       .prune(
@@ -563,8 +590,11 @@ app.whenReady().then(async () => {
   } catch (error) {
     console.error('Startup failed:', error);
     dialog.showErrorBox(
-      'Không mở được FoldToQuiz',
-      `Không đọc hoặc ghi được thư viện tại ${app.getPath('userData')}. Dữ liệu chưa bị xóa. Hãy kiểm tra quyền truy cập và file library.json.`,
+      t('Không mở được FoldToQuiz'),
+      t(
+        'Không đọc hoặc ghi được thư viện tại {0}. Dữ liệu chưa bị xóa. Hãy kiểm tra quyền truy cập và file library.json.',
+        app.getPath('userData'),
+      ),
     );
     app.quit();
   }
