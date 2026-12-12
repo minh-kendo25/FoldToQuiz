@@ -9,6 +9,7 @@ import {
   Check,
   CheckCircle2,
   ChevronDown,
+  CircleHelp,
   Clock3,
   ClipboardPaste,
   Download,
@@ -48,13 +49,14 @@ import { QuestionEditor } from './QuestionEditor';
 import { Button } from './ui';
 import { OfflineReview } from './OfflineReview';
 import { AiActivity } from './AiActivity';
+import { HelpView } from './HelpView';
 import { AssetContext, SourceImages, QuestionImage } from './SourceMedia';
 import { correctAnswers, isCorrect, multiple, selection, type Selection } from '../shared/answers';
 import { MAX_KEY_INPUT, MAX_KEYS, parseApiKeys } from '../shared/api-keys';
 import { version } from '../package.json';
 
 const api = window.note2quiz;
-type View = 'library' | 'create' | 'settings' | 'deck' | 'study';
+type View = 'library' | 'create' | 'help' | 'settings' | 'deck' | 'study';
 const letters = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'];
 const date = (value: string) =>
   new Intl.DateTimeFormat('vi-VN', { day: 'numeric', month: 'short' }).format(new Date(value));
@@ -205,6 +207,14 @@ export default function App() {
     setSelected(id);
     setView('deck');
   }
+  function openDemo() {
+    void task('Đang mở đề mẫu…', async () => {
+      const next = await api.demo();
+      setState(next);
+      const demo = next.decks.find((deck) => deck.isDemo);
+      if (demo) openDeck(demo.id);
+    });
+  }
   async function start(deck: Deck, mode: StudySession['mode']) {
     const ids = deck.questions
       .filter((q) => mode !== 'wrong' || deck.results[q.id]?.correct === false)
@@ -264,6 +274,15 @@ export default function App() {
             >
               <Plus size={19} />
               Tạo bộ đề mới
+            </button>
+            <button
+              className={`nav-item ${view === 'help' ? 'active' : ''}`}
+              aria-current={view === 'help' ? 'page' : undefined}
+              onClick={() => setView('help')}
+              title="Hướng dẫn"
+            >
+              <CircleHelp size={19} aria-hidden="true" />
+              Hướng dẫn
             </button>
           </nav>
           <div className="sidebar-bottom">
@@ -405,23 +424,17 @@ export default function App() {
                       </p>
                       {!query && filter === 'all' && (
                         <div className="button-row">
-                          <Button
-                            variant="secondary"
-                            onClick={() =>
-                              task('Đang mở đề mẫu…', async () => {
-                                const s = await api.demo();
-                                setState(s);
-                                const d = s.decks.find((d) => d.isDemo);
-                                if (d) openDeck(d.id);
-                              })
-                            }
-                          >
+                          <Button variant="secondary" onClick={openDemo} disabled={!!busy}>
                             <Play size={16} />
                             Thử bộ đề mẫu
                           </Button>
                           <Button onClick={() => setView('create')}>
                             <Plus size={16} />
                             Tạo bộ đề
+                          </Button>
+                          <Button variant="ghost" onClick={() => setView('help')}>
+                            <CircleHelp size={16} aria-hidden="true" />
+                            Xem hướng dẫn
                           </Button>
                         </div>
                       )}
@@ -498,6 +511,13 @@ export default function App() {
                   )}
                 </section>
               </>
+            )}
+            {view === 'help' && (
+              <HelpView
+                canOpenDemo={!!state && !busy}
+                onDemo={openDemo}
+                onCreate={() => setView('create')}
+              />
             )}
             {state && (
               <div hidden={view !== 'create'}>

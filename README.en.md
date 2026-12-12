@@ -10,13 +10,13 @@ An open-source Windows desktop app that turns existing exams into interactive qu
 
 Starting in version 0.7.4, Note2Quiz is called **FoldToQuiz**. Install the update over the previous version to keep your quiz library and study progress.
 
-**[Download FoldToQuiz for Windows](https://github.com/minh-kendo25/FoldToQuiz/releases/download/v0.7.4/FoldToQuiz-0.7.4-x64-setup.exe)**
+**[Download FoldToQuiz for Windows](https://github.com/minh-kendo25/FoldToQuiz/releases/download/v0.7.5/FoldToQuiz-0.7.5-x64-setup.exe)**
 
 Windows 10/11 x64. Download the `.exe`, open it and follow the setup wizard. No Node.js installation is needed. See [all releases and SHA-256 checksums](https://github.com/minh-kendo25/FoldToQuiz/releases). Private repository downloads require signing in with an account that has access.
 
 Version 0.7.2 makes study actions easier to spot and adds a confirmation dialog before sending a document to Gemini. While Gemini is working, light streams converge above the generation progress. Standard uninstall preserves local study data.
 
-Open the app → **Cài đặt AI** → add your API key → **Tạo bộ đề**. A sample quiz is included to try the UI without a key. This first build is unsigned; Gemini integration has been tested with mocked responses, not a live API key.
+Open **Hướng dẫn** (Help) in the sidebar to try the sample quiz or learn how to import a document, check its answers, and start studying offline. To use Gemini, add your API key in **Cài đặt AI** (AI Settings). Windows builds are unsigned. Automated Gemini tests use simulated responses.
 
 ![FoldToQuiz library](docs/screenshots/library.png)
 

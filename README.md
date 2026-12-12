@@ -10,7 +10,7 @@ Tiếng Việt · [English](README.en.md)
 
 ## Tải ứng dụng Windows
 
-[![Tải FoldToQuiz cho Windows](docs/download-setup.svg)](https://github.com/minh-kendo25/FoldToQuiz/releases/download/v0.7.4/FoldToQuiz-0.7.4-x64-setup.exe)
+[![Tải FoldToQuiz cho Windows](docs/download-setup.svg)](https://github.com/minh-kendo25/FoldToQuiz/releases/download/v0.7.5/FoldToQuiz-0.7.5-x64-setup.exe)
 
 **Windows 10/11 64-bit.** Tải về, mở file `.exe` và làm theo hướng dẫn cài đặt. Không cần cài Node.js.
 
@@ -19,6 +19,8 @@ Bộ cài: **Chào mừng → Giấy phép và dữ liệu → Phạm vi cài �
 Trước khi nâng cấp, hãy lưu bài đang làm và đóng ứng dụng. Bộ đề và key mã hóa trong dữ liệu ứng dụng vẫn được giữ nguyên.
 
 [Xem các bản phát hành và mã SHA-256](https://github.com/minh-kendo25/FoldToQuiz/releases). Nếu repo đang private, bạn cần đăng nhập GitHub bằng tài khoản có quyền truy cập để tải.
+
+Mới dùng? Mở **Hướng dẫn** ở thanh bên. Bạn có thể thử đề mẫu ngay hoặc xem cách nhập tài liệu, kiểm tra đáp án và bắt đầu ôn.
 
 **Không cần key**. Mở **Tạo bộ đề** → thêm tài liệu → kiểm tra câu hỏi và đáp án đã nhận → lưu. Nếu đọc thiếu, bạn có thể sửa kết quả hoặc chọn **Thử nhận dạng bằng AI**. Khi đã có key, app có thể hiện hộp xác nhận ngay sau khi quét. Gemini chỉ nhận nội dung khi bạn bấm **Xác nhận dùng Gemini**. Nhập bộ đề, làm bài và đề mẫu cũng không cần key.
 

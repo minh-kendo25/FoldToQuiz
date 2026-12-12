@@ -39,6 +39,9 @@ async function launch() {
 async function state() {
   return page.evaluate(() => window.note2quiz.state());
 }
+function helpHeading() {
+  return page.getByRole('heading', { name: 'Hướng dẫn dùng FoldToQuiz' });
+}
 async function chooseFile(filePath: string) {
   await application.evaluate(({ dialog }, p) => {
     dialog.showOpenDialog = (async () => ({
@@ -50,7 +53,16 @@ async function chooseFile(filePath: string) {
 try {
   await launch();
   await page.screenshot({ path: path.join(screenshots, '01-library-empty.png'), fullPage: true });
-  await page.getByRole('button', { name: 'Thử bộ đề mẫu' }).click();
+  await page.getByRole('button', { name: 'Xem hướng dẫn' }).click();
+  await expect(helpHeading()).toBeFocused();
+  await page.getByText('Có bắt buộc dùng API key không?', { exact: true }).click();
+  await expect(page.getByText('Đề mẫu, nhập đề có sẵn, đọc chữ trong ảnh')).toBeVisible();
+  await page.screenshot({ path: path.join(screenshots, 'guide.png'), fullPage: true });
+  await page.getByRole('button', { name: 'Tạo đề từ tài liệu' }).click();
+  await expect(page.getByRole('heading', { name: 'Tạo bộ đề mới' })).toBeVisible();
+  await page.getByRole('button', { name: 'Hướng dẫn', exact: true }).click();
+  await expect(helpHeading()).toBeVisible();
+  await page.getByRole('button', { name: 'Thử bộ đề mẫu', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Khởi động cùng FoldToQuiz' })).toBeVisible();
   await page.getByRole('button', { name: 'Bắt đầu luyện tập', exact: true }).click();
   await expect(page.locator('.answer-option')).toHaveCount(4);
@@ -231,6 +243,10 @@ try {
     .getByRole('textbox', { name: 'Văn bản', exact: true })
     .fill('Câu 1. Chọn số lớn nhất?\nA. Một B. Hai C. Ba D. Bốn E. Năm\nĐáp án: E');
   await page.getByRole('button', { name: 'Áp dụng và đọc lại', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Đã nhận 1 câu hỏi', exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Hướng dẫn', exact: true }).click();
+  await expect(helpHeading()).toBeVisible();
+  await page.getByRole('button', { name: 'Tạo đề từ tài liệu' }).click();
   await expect(page.getByRole('heading', { name: 'Đã nhận 1 câu hỏi', exact: true })).toBeVisible();
   await expect(page.getByRole('radio', { name: 'Đáp án đúng câu 1 E', exact: true })).toBeChecked();
   await page.locator('.source-box').first().locator('summary').click();
