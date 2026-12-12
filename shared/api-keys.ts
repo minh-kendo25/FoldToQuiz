@@ -23,19 +23,19 @@ export function parseApiKeys(input: string) {
 
 export function prepareKeyImport(input: string, existing: readonly string[]) {
   if (input.length > MAX_KEY_INPUT)
-    throw new Error('Danh sách quá dài. Hãy dán tối đa 50 key mỗi lần.');
+    throw new Error('Danh sách quá dài. Hãy dán tối đa 50 khóa mỗi lần.');
   const parsed = parseApiKeys(input);
   if (parsed.invalidPositions.length)
     throw new Error(
-      `Có ${parsed.invalidPositions.length} mục chưa đúng định dạng ở vị trí ${parsed.invalidPositions.slice(0, 6).join(', ')}. Nhận key AIza hoặc AQ., ngăn cách bằng dấu phẩy hay xuống dòng. Chưa có key nào được lưu.`,
+      `Có ${parsed.invalidPositions.length} mục chưa đúng định dạng ở vị trí ${parsed.invalidPositions.slice(0, 6).join(', ')}. Nhận khóa AIza hoặc AQ., ngăn cách bằng dấu phẩy hay xuống dòng. Chưa có khóa nào được lưu.`,
     );
   if (!parsed.keys.length)
-    throw new Error('Dán ít nhất một API key Google. Có thể dán cả danh sách [key1,key2,…].');
+    throw new Error('Dán ít nhất một khóa API Gemini. Có thể dán cả danh sách [key1,key2,…].');
   const saved = new Set(existing);
   const keys = parsed.keys.filter((key) => !saved.has(key));
   if (saved.size + keys.length > MAX_KEYS)
     throw new Error(
-      `Đã lưu ${saved.size} key; chỉ có thể thêm ${MAX_KEYS - saved.size} key mới. Tối đa ${MAX_KEYS} key, không tính key trùng.`,
+      `Đã lưu ${saved.size} khóa; chỉ có thể thêm ${MAX_KEYS - saved.size} khóa mới. Tối đa ${MAX_KEYS} khóa, không tính khóa trùng.`,
     );
   return { keys, duplicates: parsed.duplicates + parsed.keys.length - keys.length };
 }

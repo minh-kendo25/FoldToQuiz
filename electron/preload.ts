@@ -3,6 +3,8 @@ import type { DesktopAPI, Progress } from '../shared/model.js';
 const api: DesktopAPI = {
   asset: (id) => ipcRenderer.invoke('asset:get', id),
   openAiStudio: () => ipcRenderer.invoke('settings:ai-studio'),
+  openGeminiQuota: () => ipcRenderer.invoke('settings:gemini-quota'),
+  openLatestRelease: () => ipcRenderer.invoke('app:latest-release'),
   pasteApiKeys: () => ipcRenderer.invoke('keys:paste'),
   state: () => ipcRenderer.invoke('state'),
   chooseDocument: () => ipcRenderer.invoke('document:choose'),

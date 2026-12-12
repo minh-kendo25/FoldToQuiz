@@ -40,7 +40,7 @@ export class Gemini {
     onStatus: (s: string) => void,
   ) {
     const keys = this.keys();
-    if (!keys.length) throw new Error('Thêm API key trong Cài đặt trước khi tạo đề.');
+    if (!keys.length) throw new Error('Thêm khóa API trong Cài đặt Gemini trước khi tạo đề.');
     for (const key of keys) {
       signal.throwIfAborted();
       if (key.status === 'invalid' || (key.until && key.until > Date.now())) continue;

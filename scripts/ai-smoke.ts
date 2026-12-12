@@ -89,16 +89,18 @@ try {
     { timeout: 30000 },
   );
   await p.getByRole('button', { name: 'Thử nhận dạng bằng AI', exact: true }).click();
-  await expect(p.getByRole('heading', { name: 'Cài đặt AI', exact: true })).toBeVisible();
+  await expect(p.getByRole('heading', { name: 'Cài đặt Gemini', exact: true })).toBeVisible();
   assert.equal(await app.evaluate(() => (globalThis as any).__aiCalls), 0);
-  await p.getByRole('textbox', { name: 'API key', exact: true }).fill('AIza' + 's'.repeat(35));
-  await p.getByRole('button', { name: 'Thêm 1 key', exact: true }).click();
-  await expect(p.getByTestId('saved-key-count')).toHaveText('Đã lưu 1/50 key');
+  await p
+    .getByRole('textbox', { name: 'Khóa API Gemini', exact: true })
+    .fill('AIza' + 's'.repeat(35));
+  await p.getByRole('button', { name: 'Thêm 1 khóa', exact: true }).click();
+  await expect(p.getByTestId('saved-key-count')).toHaveText('Đã lưu 1/50 khóa');
   await p.getByRole('button', { name: 'Tạo bộ đề mới', exact: true }).click();
   await expect(p.getByRole('combobox', { name: 'Cách tạo câu hỏi', exact: true })).toHaveValue(
     'extract',
   );
-  await expect(p.locator('.privacy-line')).toContainText('Dự kiến 1 lượt');
+  await expect(p.locator('.create-page .privacy-line')).toContainText('Dự kiến 1 lượt');
   await p.getByRole('combobox', { name: 'Cách tạo bộ đề', exact: true }).selectOption('offline');
   await p.getByRole('button', { name: 'Chọn tài liệu khác', exact: true }).click();
   const confirm = p.getByRole('dialog', { name: 'Dùng Gemini để tạo bộ đề?' });

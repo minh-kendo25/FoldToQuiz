@@ -217,10 +217,16 @@ function register() {
     return known ? media.get(id) : null;
   });
   handle('settings:ai-studio', () => shell.openExternal('https://aistudio.google.com/apikey'));
+  handle('settings:gemini-quota', () =>
+    shell.openExternal('https://aistudio.google.com/rate-limit'),
+  );
+  handle('app:latest-release', () =>
+    shell.openExternal('https://github.com/minh-kendo25/FoldToQuiz/releases/latest'),
+  );
   handle('keys:paste', async () => {
     const text = await clipboard.readText();
     if (text.length > MAX_KEY_INPUT)
-      throw new Error('Danh sách quá dài. Hãy dán tối đa 50 key mỗi lần.');
+      throw new Error('Danh sách quá dài. Hãy dán tối đa 50 khóa mỗi lần.');
     return text;
   });
   handle('document:choose', async () => {
@@ -302,7 +308,7 @@ function register() {
     return { state: store.state(), deckId: deck.id };
   });
   handle('keys:add', async (input) => {
-    if (activeRun) throw new Error('Tạm dừng tạo đề trước khi sửa API key.');
+    if (activeRun) throw new Error('Tạm dừng tạo đề trước khi sửa khóa API.');
     const value = z
       .object({ text: z.string().max(MAX_KEY_INPUT), project: z.string().trim().max(100) })
       .parse(input);
@@ -353,7 +359,7 @@ function register() {
     const value = z.object({ documentId: idSchema, options: generationOptionsSchema }).parse(input);
     const document = documents.get(value.documentId);
     if (!document) throw new Error('Chọn lại tài liệu để bắt đầu.');
-    if (!store.data.keys.length) throw new Error('Thêm API key trong Cài đặt trước.');
+    if (!store.data.keys.length) throw new Error('Thêm khóa API trong Cài đặt Gemini trước.');
     const allocation = allocateChunks(
       splitSources(aiSources(document, value.options.mode)),
       value.options.count,

@@ -106,7 +106,7 @@ export function demoDeck() {
         text: 'Sau khi bộ đề đã được tạo và lưu, bạn có thể làm gì khi không có mạng?',
         options: [
           'Tạo câu mới bằng Gemini',
-          'Kiểm tra API key trên Google',
+          'Kiểm tra khóa API Gemini',
           'Luyện tập và chấm bài đã lưu',
           'Tải model mới',
         ],

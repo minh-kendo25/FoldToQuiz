@@ -191,6 +191,8 @@ export type Progress = { jobId: string; completed: number; total: number; messag
 export interface DesktopAPI {
   asset(id: string): Promise<string | null>;
   openAiStudio(): Promise<void>;
+  openGeminiQuota(): Promise<void>;
+  openLatestRelease(): Promise<void>;
   pasteApiKeys(): Promise<string>;
   state(): Promise<AppState>;
   chooseDocument(): Promise<DocumentData | null>;

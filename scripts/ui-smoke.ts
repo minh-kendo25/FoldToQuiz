@@ -73,8 +73,8 @@ try {
   await page
     .getByRole('textbox', { name: 'Lựa chọn B', exact: true })
     .fill('Nội dung đã chỉnh ở câu 100');
-  await page.getByRole('button', { name: 'Cài đặt AI', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'Cài đặt AI', exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Cài đặt Gemini', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Cài đặt Gemini', exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Tạo bộ đề mới', exact: true }).click();
   await expect(page.getByRole('textbox', { name: 'Lựa chọn B', exact: true })).toHaveValue(
     'Nội dung đã chỉnh ở câu 100',

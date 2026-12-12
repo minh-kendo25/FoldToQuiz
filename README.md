@@ -10,7 +10,7 @@ Tiếng Việt · [English](README.en.md)
 
 ## Tải ứng dụng Windows
 
-[![Tải FoldToQuiz cho Windows](docs/download-setup.svg)](https://github.com/minh-kendo25/FoldToQuiz/releases/download/v0.7.5/FoldToQuiz-0.7.5-x64-setup.exe)
+[![Tải FoldToQuiz cho Windows](docs/download-setup.svg)](https://github.com/minh-kendo25/FoldToQuiz/releases/download/v0.7.6/FoldToQuiz-0.7.6-x64-setup.exe)
 
 **Windows 10/11 64-bit.** Tải về, mở file `.exe` và làm theo hướng dẫn cài đặt. Không cần cài Node.js.
 
@@ -20,11 +20,11 @@ Trước khi nâng cấp, hãy lưu bài đang làm và đóng ứng dụng. B�
 
 [Xem các bản phát hành và mã SHA-256](https://github.com/minh-kendo25/FoldToQuiz/releases). Nếu repo đang private, bạn cần đăng nhập GitHub bằng tài khoản có quyền truy cập để tải.
 
-Mới dùng? Mở **Hướng dẫn** ở thanh bên. Bạn có thể thử đề mẫu ngay hoặc xem cách nhập tài liệu, kiểm tra đáp án và bắt đầu ôn.
+Mở **Hướng dẫn** ở thanh bên để xem trình diễn nhập đề, kiểm tra đáp án, ôn tập hoặc thiết lập Gemini. Nút **Xem bản mới trên GitHub** ở cuối trang mở bản phát hành mới nhất bằng trình duyệt.
 
 **Không cần key**. Mở **Tạo bộ đề** → thêm tài liệu → kiểm tra câu hỏi và đáp án đã nhận → lưu. Nếu đọc thiếu, bạn có thể sửa kết quả hoặc chọn **Thử nhận dạng bằng AI**. Khi đã có key, app có thể hiện hộp xác nhận ngay sau khi quét. Gemini chỉ nhận nội dung khi bạn bấm **Xác nhận dùng Gemini**. Nhập bộ đề, làm bài và đề mẫu cũng không cần key.
 
-**Dùng AI:** vào **Cài đặt AI** thêm key, sau đó chọn **Dùng Gemini** khi tạo đề. AI có thể tạo câu hỏi mới từ lý thuyết. Phần Gemini được kiểm thử tự động bằng phản hồi giả lập; chưa xác minh bằng API key thật. Các file exe chưa ký số.
+Để tạo câu hỏi mới từ lý thuyết, thêm khóa API trong **Cài đặt Gemini** rồi chọn **Tạo với Gemini** khi tạo đề. Kiểm thử tự động dùng phản hồi Gemini giả lập. Các file `.exe` chưa có chữ ký số.
 
 ![Thư viện bộ đề FoldToQuiz](docs/screenshots/library.png)
 
@@ -84,8 +84,8 @@ Nếu Electron chưa tải runtime sau `npm ci`, chạy `npx install-electron --
 
 ## Kết nối Gemini
 
-1. Tạo API key tại [Google AI Studio](https://aistudio.google.com/apikey).
-2. Mở **Cài đặt AI**, bấm **Dán danh sách** hoặc Ctrl+V. Nhận `[key1,key2,…]`, mảng JSON, dấu phẩy, chấm phẩy và xuống dòng; hỗ trợ `AQ.` và `AIza`. Hiển thị số key nhận diện, key trùng và tổng đã lưu (tối đa 50). Key sai định dạng được báo theo vị trí, không in nội dung key. Nếu các key cùng Google Cloud project, đặt cùng tên **Nhóm project**.
+1. Đăng nhập và chọn **Create API key** trong **API Keys**. Chọn dự án Google Cloud rồi sao chép khóa. [Google AI Studio](https://aistudio.google.com/apikey)
+2. Mở **Cài đặt Gemini**, bấm **Dán danh sách** hoặc Ctrl+V trong ô **Khóa API Gemini**. Bạn có thể dán nhiều khóa theo dòng hoặc cách nhau bằng dấu phẩy. Điền cùng mã dự án cho các khóa trong cùng dự án và lưu riêng từng nhóm. FoldToQuiz hiển thị số khóa nhận diện, bỏ qua khóa trùng và lưu tối đa 50 khóa.
 3. Bấm **Kiểm tra** để kiểm tra kết nối và lấy danh sách model hỗ trợ `generateContent`.
 4. Chọn model có quyền sử dụng trong project, bấm **Lưu model**. Giá trị mặc định là alias `gemini-flash-latest`; quyền truy cập/free tier cần kiểm tra trong tài khoản của bạn.
 5. Mở **Tạo bộ đề**, nhập tài liệu và chọn **Tạo câu hỏi**. Kiểm tra tên file và số lượt dự kiến rồi bấm **Xác nhận dùng Gemini**.

@@ -55,9 +55,25 @@ try {
   await page.screenshot({ path: path.join(screenshots, '01-library-empty.png'), fullPage: true });
   await page.getByRole('button', { name: 'Xem hướng dẫn' }).click();
   await expect(helpHeading()).toBeFocused();
-  await page.getByText('Có bắt buộc dùng API key không?', { exact: true }).click();
-  await expect(page.getByText('Đề mẫu, nhập đề có sẵn, đọc chữ trong ảnh')).toBeVisible();
-  await page.screenshot({ path: path.join(screenshots, 'guide.png'), fullPage: true });
+  const guide = page.getByRole('region', { name: 'Trình diễn thao tác' });
+  await expect(guide.getByRole('heading', { name: 'Thêm tài liệu' })).toBeVisible();
+  await expect(guide.getByRole('button', { name: 'Bước trước' })).toBeDisabled();
+  await guide.getByRole('button', { name: 'Phát hướng dẫn' }).click();
+  await expect(guide.getByRole('button', { name: 'Tạm dừng' })).toBeVisible();
+  await guide.getByRole('button', { name: 'Tạm dừng' }).click();
+  await guide.getByRole('button', { name: 'Bước tiếp theo' }).click();
+  await expect(guide.getByRole('heading', { name: 'Kiểm tra đáp án' })).toBeVisible();
+  await page.getByRole('button', { name: 'Thiết lập Gemini' }).click();
+  await expect(guide.getByRole('heading', { name: 'Lấy khóa ở Google AI Studio' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Hạn mức miễn phí' })).toBeVisible();
+  await guide.getByRole('button', { name: 'Lưu khóa theo dự án' }).click();
+  const screenshot = page.locator('.guide-screenshot');
+  await expect
+    .poll(() => screenshot.evaluate((image: HTMLImageElement) => image.naturalWidth))
+    .toBe(1080);
+  await page.screenshot({ path: path.join(screenshots, 'guide-gemini.png') });
+  await page.getByRole('button', { name: 'Nhập đề và ôn tập' }).click();
+  await page.screenshot({ path: path.join(screenshots, 'guide.png') });
   await page.getByRole('button', { name: 'Tạo đề từ tài liệu' }).click();
   await expect(page.getByRole('heading', { name: 'Tạo bộ đề mới' })).toBeVisible();
   await page.getByRole('button', { name: 'Hướng dẫn', exact: true }).click();
@@ -146,7 +162,7 @@ try {
   await expect(page.getByRole('heading', { name: 'scan', exact: true })).toBeVisible();
   assertEqual((await state()).keys.length, 0, 'offline import requires no API keys');
   // Use fake keys and an in-process fake Gemini response; no external API requests.
-  await page.getByRole('button', { name: 'Cài đặt AI', exact: true }).click();
+  await page.getByRole('button', { name: 'Cài đặt Gemini', exact: true }).click();
   const fakeKeys = Array.from(
     { length: 12 },
     (_, i) => 'AQ.' + `synthetic-test-${i}-`.padEnd(50, 'x'),
@@ -158,27 +174,34 @@ try {
     `[${fakeKeys.join(',')}]`,
   );
   await page.getByRole('button', { name: 'Dán danh sách', exact: true }).click();
-  await expect(page.getByTestId('key-input-summary')).toContainText('Nhận diện 12 key');
-  await page.getByRole('textbox', { name: /Nhóm project/ }).fill('smoke-test');
-  await page.getByRole('button', { name: 'Thêm 12 key', exact: true }).click();
+  await expect(page.getByTestId('key-input-summary')).toContainText('Nhận diện 12 khóa');
+  await page.getByRole('button', { name: 'Hướng dẫn lấy khóa' }).click();
+  await expect(page.getByRole('button', { name: 'Thiết lập Gemini', exact: true })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  await page.getByRole('button', { name: 'Mở cài đặt Gemini' }).click();
+  await expect(page.getByTestId('key-input-summary')).toContainText('Nhận diện 12 khóa');
+  await page.getByRole('textbox', { name: /Dự án Google Cloud/ }).fill('smoke-test');
+  await page.getByRole('button', { name: 'Thêm 12 khóa', exact: true }).click();
   await expect(page.locator('.key-row')).toHaveCount(12);
-  await expect(page.getByTestId('saved-key-count')).toHaveText('Đã lưu 12/50 key');
+  await expect(page.getByTestId('saved-key-count')).toHaveText('Đã lưu 12/50 khóa');
   await page
-    .getByRole('textbox', { name: 'API key', exact: true })
+    .getByRole('textbox', { name: 'Khóa API Gemini', exact: true })
     .fill(`[${fakeKeys[0]},${fakeKeys[1]},${fakeKeys[0]}]`);
   await expect(page.getByTestId('key-input-summary')).toContainText(
-    'Nhận diện 2 key · 1 key trùng',
+    'Nhận diện 2 khóa · 1 khóa trùng',
   );
-  await page.getByRole('button', { name: 'Thêm 2 key', exact: true }).click();
+  await page.getByRole('button', { name: 'Thêm 2 khóa', exact: true }).click();
   await expect(page.locator('.key-row')).toHaveCount(12);
   await page
-    .getByRole('textbox', { name: 'API key', exact: true })
+    .getByRole('textbox', { name: 'Khóa API Gemini', exact: true })
     .fill(`[${fakeKeys[0]},invalid-entry]`);
   await expect(page.getByTestId('key-input-summary')).toContainText('1 mục chưa đúng định dạng');
-  await expect(page.getByRole('button', { name: 'Thêm 1 key', exact: true })).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Thêm 1 khóa', exact: true })).toBeDisabled();
   const fakeKey = 'AIza' + 'a'.repeat(35);
-  await page.getByRole('textbox', { name: 'API key', exact: true }).fill(fakeKey);
-  await page.getByRole('button', { name: 'Thêm 1 key', exact: true }).click();
+  await page.getByRole('textbox', { name: 'Khóa API Gemini', exact: true }).fill(fakeKey);
+  await page.getByRole('button', { name: 'Thêm 1 khóa', exact: true }).click();
   await expect(page.locator('.key-row')).toHaveCount(13);
   const saved = await readFile(path.join(profile, 'library.json'), 'utf8');
   if ([fakeKey, ...fakeKeys].some((key) => saved.includes(key)))

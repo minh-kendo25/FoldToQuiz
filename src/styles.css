@@ -582,56 +582,308 @@ main {
   margin-bottom: 20px;
   min-width: 0;
 }
-.help-intro {
-  background: #eef3ff;
-  border-color: #d9e3fc;
-  animation: enter-view 0.24s ease-out both;
+.help-page {
+  width: min(100%, 1040px);
+  margin: 0 auto;
 }
-.help-page p {
-  margin-top: 5px;
-  color: var(--muted);
-}
-.help-page p strong {
-  color: #39475c;
-}
-.help-intro .button-row {
-  margin-top: 17px;
-}
-.help-steps {
-  display: grid;
-  gap: 17px;
-  margin: 16px 0 0;
-  padding-left: 22px;
-}
-.help-steps li {
-  padding-left: 5px;
-}
-.help-steps li::marker {
-  color: var(--accent);
-  font-weight: 700;
-}
-.help-faq h2 {
-  margin-bottom: 8px;
-}
-.help-faq details + details {
-  border-top: 1px solid var(--border);
-}
-.help-faq summary {
+.guide-header {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: 10px;
-  padding: 12px 0;
+  flex-wrap: wrap;
+  gap: 14px;
+  margin-bottom: 20px;
+}
+.guide-header h1 {
+  font-size: clamp(24px, 3vw, 32px);
+}
+.guide-header p {
+  margin-top: 5px;
+  color: var(--muted);
+}
+.guide-topics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+.guide-topics button,
+.guide-steps button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 40px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: #535f75;
+  padding: 8px 12px;
   font-weight: 600;
 }
-.help-faq summary:hover {
-  color: var(--accent-dark);
+.guide-topics button[aria-pressed='true'],
+.guide-steps button[aria-pressed='true'] {
+  color: #2b45aa;
+  background: #eff2ff;
+  border-color: #dce3ff;
 }
-.help-faq details[open] summary svg {
-  transform: rotate(180deg);
+.guide-topics button:hover,
+.guide-steps button:hover {
+  border-color: #c8d1ed;
 }
-.help-faq details p {
-  margin: 0 0 12px;
+.guide-viewer {
+  overflow: hidden;
+  background: white;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  margin-bottom: 20px;
+}
+.guide-stage {
+  position: relative;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  isolation: isolate;
+  perspective: 1300px;
+  padding: 23px clamp(14px, 4vw, 54px) 29px;
+  background:
+    radial-gradient(ellipse at 15% 12%, #dce4ff, transparent 56%),
+    radial-gradient(ellipse at 94% 88%, #dfe0ff, transparent 64%), #eff2fb;
+}
+.guide-stage::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  opacity: 0.55;
+  background-image: radial-gradient(#a6b1d0 0.8px, transparent 0.8px);
+  background-size: 18px 18px;
+  mask-image: linear-gradient(135deg, #000, transparent 76%);
+}
+.guide-window {
+  width: min(100%, 690px);
+  border-radius: 11px;
+  overflow: hidden;
+  transform: rotateX(5deg) rotateY(-8deg);
+  transform-origin: center;
+  background: #fff;
+  border: 1px solid #a5b0d5;
+  box-shadow:
+    5px 6px #aeb9dd,
+    7px 8px #939fca,
+    14px 22px 35px #32458342;
+}
+.guide-window-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 9px;
+  background: #f8f9fe;
+  border-bottom: 1px solid #dee4f4;
+  color: #28344f;
+  font-size: 10px;
+  font-weight: 650;
+}
+.guide-window-bar img {
+  width: 14px;
+  height: 14px;
+}
+.guide-screen {
+  position: relative;
+  aspect-ratio: 1080 / 660;
+}
+.guide-screenshot {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.guide-markers {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.guide-target,
+.guide-cursor,
+.guide-click {
+  position: absolute;
+  left: var(--hot-x);
+  top: var(--hot-y);
+}
+.guide-target {
+  width: var(--hot-width);
+  height: var(--hot-height);
+  min-width: 20px;
+  min-height: 16px;
+  transform: translate(-50%, -50%);
+  border-radius: 7px;
+  border: 2px solid #5669e3;
+  box-shadow: 0 0 0 4px #7989fc36;
+  animation: guide-focus 1.35s ease-out both;
+}
+.guide-cursor {
+  color: #293a9b;
+  z-index: 1;
+  margin: -3px 0 0 -3px;
+  animation: guide-pointer 1.55s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+.guide-cursor svg {
+  stroke: white;
+  stroke-width: 1.55;
+  filter: drop-shadow(0 2px 2px #18234373);
+}
+.guide-click {
+  width: 20px;
+  height: 20px;
+  border: 2px solid #5368eb;
+  border-radius: 50%;
+  opacity: 0;
+  animation: guide-click 0.65s 1.22s ease-out both;
+}
+@keyframes guide-pointer {
+  0% {
+    opacity: 0;
+    transform: translate(55px, 34px);
+  }
+  15% {
+    opacity: 1;
+  }
+  76% {
+    transform: translate(0, 0) scale(1);
+  }
+  87% {
+    transform: scale(0.88);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+@keyframes guide-focus {
+  0%,
+  66% {
+    opacity: 0;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+@keyframes guide-click {
+  0% {
+    transform: translate(-50%, -50%) scale(0.5);
+    opacity: 0.95;
+  }
+  100% {
+    transform: translate(-50%, -50%) scale(2.2);
+    opacity: 0;
+  }
+}
+.guide-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 16px;
+  flex-wrap: wrap;
+  padding: 9px 14px;
+}
+.guide-caption {
+  padding: 17px 21px;
+}
+.guide-caption p,
+.guide-note p,
+.guide-note li {
+  color: var(--muted);
+  line-height: 1.65;
+}
+.guide-caption p {
+  margin-top: 5px;
+}
+.guide-controls {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.guide-steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.guide-steps button {
+  min-height: 34px;
+  font-size: 12px;
+  padding: 5px 8px;
+}
+.guide-steps button span {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #e9edf6;
+  color: #40568b;
+}
+.guide-notes {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+.guide-note {
+  padding: 20px;
+  background: white;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+.guide-note p,
+.guide-note ol {
+  margin: 7px 0 0;
+}
+.guide-note ol {
+  padding-left: 20px;
+}
+.guide-note li + li,
+.guide-note p + h2 {
+  margin-top: 12px;
+}
+.guide-note h2 {
+  font-size: 16px;
+}
+.guide-note .button-row,
+.guide-note > .button,
+.key-help-actions {
+  margin-top: 14px;
+}
+.guide-privacy {
+  grid-column: 1 / -1;
+}
+.guide-privacy summary,
+.guide-version {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+.guide-privacy summary {
+  font-weight: 650;
+}
+.guide-version {
+  color: var(--muted);
+  font-size: 12px;
+  margin-top: 16px;
+}
+@media (max-width: 760px) {
+  .guide-notes {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .guide-window {
+    transform: none;
+  }
+  .guide-cursor,
+  .guide-target,
+  .guide-click {
+    animation: none;
+  }
 }
 .field {
   display: flex;

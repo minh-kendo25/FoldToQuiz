@@ -49,7 +49,7 @@ import { QuestionEditor } from './QuestionEditor';
 import { Button } from './ui';
 import { OfflineReview } from './OfflineReview';
 import { AiActivity } from './AiActivity';
-import { HelpView } from './HelpView';
+import { HelpView, type GuideTopic } from './HelpView';
 import { AssetContext, SourceImages, QuestionImage } from './SourceMedia';
 import { correctAnswers, isCorrect, multiple, selection, type Selection } from '../shared/answers';
 import { MAX_KEY_INPUT, MAX_KEYS, parseApiKeys } from '../shared/api-keys';
@@ -145,6 +145,7 @@ function Modal({
 export default function App() {
   const [state, setState] = useState<AppState | null>(null);
   const [view, setView] = useState<View>('library');
+  const [guideTopic, setGuideTopic] = useState<GuideTopic>('study');
   const [selected, setSelected] = useState<string | null>(null);
   const [document, setDocument] = useState<DocumentData | null>(null);
   const [busy, setBusy] = useState('');
@@ -206,6 +207,10 @@ export default function App() {
   function openDeck(id: string) {
     setSelected(id);
     setView('deck');
+  }
+  function openHelp(topic: GuideTopic) {
+    setGuideTopic(topic);
+    setView('help');
   }
   function openDemo() {
     void task('Đang mở đề mẫu…', async () => {
@@ -278,7 +283,7 @@ export default function App() {
             <button
               className={`nav-item ${view === 'help' ? 'active' : ''}`}
               aria-current={view === 'help' ? 'page' : undefined}
-              onClick={() => setView('help')}
+              onClick={() => openHelp('study')}
               title="Hướng dẫn"
             >
               <CircleHelp size={19} aria-hidden="true" />
@@ -288,13 +293,17 @@ export default function App() {
           <div className="sidebar-bottom">
             <button
               className={`nav-item ${view === 'settings' ? 'active' : ''}`}
-              aria-label="Cài đặt AI"
+              aria-label="Cài đặt Gemini"
               aria-describedby="sidebar-key-count"
               onClick={() => setView('settings')}
             >
               <Settings2 size={19} />
-              Cài đặt AI
-              <span id="sidebar-key-count" className="nav-count" aria-label="Số API key đã lưu">
+              Cài đặt Gemini
+              <span
+                id="sidebar-key-count"
+                className="nav-count"
+                aria-label="Số khóa API Gemini đã lưu"
+              >
                 {state?.keys.length ?? 0}
               </span>
               <span className={`status-dot ${state?.keys.length ? 'connected' : ''}`} />
@@ -432,7 +441,7 @@ export default function App() {
                             <Plus size={16} />
                             Tạo bộ đề
                           </Button>
-                          <Button variant="ghost" onClick={() => setView('help')}>
+                          <Button variant="ghost" onClick={() => openHelp('study')}>
                             <CircleHelp size={16} aria-hidden="true" />
                             Xem hướng dẫn
                           </Button>
@@ -514,9 +523,14 @@ export default function App() {
             )}
             {view === 'help' && (
               <HelpView
+                initialTopic={guideTopic}
                 canOpenDemo={!!state && !busy}
                 onDemo={openDemo}
                 onCreate={() => setView('create')}
+                onSettings={() => setView('settings')}
+                onStudio={() => task('Đang mở Google AI Studio…', () => api.openAiStudio())}
+                onQuota={() => task('Đang mở trang hạn mức…', () => api.openGeminiQuota())}
+                onRelease={() => task('Đang mở bản phát hành…', () => api.openLatestRelease())}
               />
             )}
             {state && (
@@ -534,14 +548,17 @@ export default function App() {
                 />
               </div>
             )}
-            {view === 'settings' && state && (
-              <SettingsView
-                state={state}
-                setState={setState}
-                busy={busy}
-                task={task}
-                inform={inform}
-              />
+            {state && (
+              <div hidden={view !== 'settings'}>
+                <SettingsView
+                  state={state}
+                  setState={setState}
+                  busy={busy}
+                  task={task}
+                  inform={inform}
+                  onHelp={() => openHelp('gemini')}
+                />
+              </div>
             )}
             {view === 'deck' && active && (
               <DeckView
@@ -787,7 +804,7 @@ function CreateView({
           <p className="ai-consent">
             <ShieldCheck size={17} aria-hidden="true" />
             Khi xác nhận, văn bản và ảnh nguồn cần xử lý (nếu có) sẽ được gửi đến Google bằng API
-            key đã lưu. Số lượt có thể tăng nếu cần thử lại.
+            khóa đã lưu. Số lượt có thể tăng nếu cần thử lại.
           </p>
           <div className="modal-actions ai-confirm-actions">
             {aiConfirmation.fallback && (
@@ -947,7 +964,7 @@ function CreateView({
                   Tiếp tục
                 </Button>
                 <Button variant="secondary" onClick={settings}>
-                  Cài đặt AI
+                  Cài đặt Gemini
                 </Button>
                 <Button
                   variant="ghost"
@@ -1026,7 +1043,7 @@ function CreateView({
                     Chọn tài liệu
                   </Button>
                   <span className="small-note">
-                    Đọc cả tài liệu scan bằng OCR trên máy. Nhập đề có sẵn không cần API key.
+                    Đọc cả tài liệu scan bằng OCR trên máy. Nhập đề có sẵn không cần khóa API.
                   </span>
                 </>
               )}
@@ -1091,8 +1108,8 @@ function CreateView({
                       void task('Đang đọc câu hỏi…', () => readOffline(document, title));
                   }}
                 >
-                  <option value="offline">Nhập đề có sẵn · Không cần key</option>
-                  <option value="ai">Tạo với Gemini · Cần API key</option>
+                  <option value="offline">Nhập đề có sẵn · Không cần khóa API</option>
+                  <option value="ai">Tạo với Gemini · Cần khóa API</option>
                 </select>
               </label>
             </div>
@@ -1150,7 +1167,7 @@ function CreateView({
                 <div className="create-footer">
                   <span>
                     <ShieldCheck size={16} />
-                    Không cần API key · OCR offline
+                    Đọc chữ trên máy · Không cần khóa API
                   </span>
                   <Button
                     disabled={!!busy || !document || !title.trim()}
@@ -1191,21 +1208,18 @@ function CreateView({
             <div className="notice">
               <KeyRound size={20} />
               <div>
-                <strong>Tạo đề bằng Gemini cần API key</strong>
-                <p>
-                  Làm bộ đề đã lưu, nhập bộ đề và thử đề mẫu đều không cần key. Key chỉ dùng khi gọi
-                  AI.
-                </p>
+                <strong>Tạo đề bằng Gemini cần khóa API</strong>
+                <p>Bạn vẫn có thể nhập đề có sẵn, thử đề mẫu và ôn tập trên máy.</p>
               </div>
               <Button variant="secondary" onClick={settings}>
-                Cài đặt AI <ArrowRight size={16} />
+                Cài đặt Gemini <ArrowRight size={16} />
               </Button>
             </div>
           ) : (
             <div className="create-footer">
               <span>
                 <span className="status-dot connected" />
-                {state.keys.length} key đã lưu · {state.settings.model}
+                {state.keys.length} khóa đã lưu · {state.settings.model}
               </span>
               <Button
                 className="ai-action"
@@ -1242,7 +1256,8 @@ function SettingsView({
   busy,
   task,
   inform,
-}: Common & { inform: (s: string) => void }) {
+  onHelp,
+}: Common & { inform: (s: string) => void; onHelp: () => void }) {
   const [text, setText] = useState('');
   const [project, setProject] = useState('');
   const [model, setModel] = useState(state.settings.model);
@@ -1250,30 +1265,37 @@ function SettingsView({
   const parsed = parseApiKeys(text);
   return (
     <div className="narrow-page">
-      <h1>Cài đặt AI</h1>
-      <p className="page-description">Kết nối Gemini bằng API key từ Google AI Studio.</p>
+      <h1>Cài đặt Gemini</h1>
+      <p className="page-description">
+        Dùng khóa API từ Google AI Studio để tạo câu hỏi với Gemini.
+      </p>
       <section className="panel">
         <div className="section-heading">
           <h2>
             <KeyRound size={20} />
-            API key của bạn
+            Khóa API Gemini
           </h2>
           <span className="count-label" data-testid="saved-key-count">
-            Đã lưu {state.keys.length}/{MAX_KEYS} key
+            Đã lưu {state.keys.length}/{MAX_KEYS} khóa
           </span>
         </div>
         <p className="muted">
-          Dán cả danh sách từ Google AI Studio: ngăn cách bằng dấu phẩy, xuống dòng hoặc dạng
-          [key1,key2,…]. Hỗ trợ key AIza và AQ.
+          Dán một hoặc nhiều khóa. Bạn có thể xuống dòng, dùng dấu phẩy hoặc dán cả danh sách trong
+          dấu ngoặc vuông.
         </p>
-        <Button
-          variant="ghost"
-          onClick={() => task('Đang mở Google AI Studio…', () => api.openAiStudio())}
-        >
-          Mở Google AI Studio <ArrowUpRight size={15} />
-        </Button>
+        <div className="button-row key-help-actions">
+          <Button variant="secondary" onClick={onHelp}>
+            <CircleHelp size={16} aria-hidden="true" /> Hướng dẫn lấy khóa
+          </Button>
+          <Button
+            variant="ghost"
+            onClick={() => task('Đang mở Google AI Studio…', () => api.openAiStudio())}
+          >
+            Mở Google AI Studio <ArrowUpRight size={15} />
+          </Button>
+        </div>
         <div className="field">
-          <label htmlFor="api-key-input">API key</label>
+          <label htmlFor="api-key-input">Khóa API Gemini</label>
           <span className="key-paste-tools">
             <Button
               variant="secondary"
@@ -1294,10 +1316,10 @@ function SettingsView({
           <textarea
             id="api-key-input"
             className="key-input"
-            aria-label="API key"
+            aria-label="Khóa API Gemini"
             autoComplete="off"
             spellCheck={false}
-            placeholder="[AQ.…, AQ.…, AIza…] hoặc mỗi key một dòng"
+            placeholder="[AQ.…, AQ.…, AIza…] hoặc mỗi khóa một dòng"
             maxLength={MAX_KEY_INPUT}
             rows={4}
             value={text}
@@ -1309,8 +1331,8 @@ function SettingsView({
             role="status"
             aria-live="polite"
           >
-            Nhận diện {parsed.keys.length} key
-            {parsed.duplicates ? ` · ${parsed.duplicates} key trùng trong danh sách` : ''}
+            Nhận diện {parsed.keys.length} khóa
+            {parsed.duplicates ? ` · ${parsed.duplicates} khóa trùng trong danh sách` : ''}
             {parsed.invalidPositions.length
               ? ` · ${parsed.invalidPositions.length} mục chưa đúng định dạng (vị trí ${parsed.invalidPositions.slice(0, 6).join(', ')})`
               : ''}
@@ -1320,7 +1342,7 @@ function SettingsView({
           </span>
         </div>
         <label className="field">
-          Nhóm project <span className="optional">(không bắt buộc)</span>
+          Dự án Google Cloud <span className="optional">(không bắt buộc)</span>
           <input
             placeholder="Ví dụ: project-hoc-tap"
             maxLength={100}
@@ -1328,7 +1350,7 @@ function SettingsView({
             onChange={(e) => setProject(e.target.value)}
           />
           <span className="field-help">
-            Đặt cùng tên nhóm cho các key thuộc cùng một Google Cloud project.
+            Dán theo từng dự án và dùng cùng một mã dự án cho các khóa thuộc dự án đó.
           </span>
         </label>
         <Button
@@ -1339,18 +1361,18 @@ function SettingsView({
             state.job?.status === 'running'
           }
           onClick={() =>
-            task('Đang lưu key…', async () => {
+            task('Đang lưu khóa…', async () => {
               const result = await api.addKeys({ text, project });
               setState(result.state);
               setText('');
               inform(
-                `Đã thêm ${result.added} key; tổng ${result.state.keys.length} key đã lưu.${result.duplicates ? ` Bỏ qua ${result.duplicates} key trùng.` : ''}`,
+                `Đã thêm ${result.added} khóa; tổng ${result.state.keys.length} khóa đã lưu.${result.duplicates ? ` Bỏ qua ${result.duplicates} khóa trùng.` : ''}`,
               );
             })
           }
         >
           <Plus size={17} />
-          {parsed.keys.length ? `Thêm ${parsed.keys.length} key` : 'Thêm key'}
+          {parsed.keys.length ? `Thêm ${parsed.keys.length} khóa` : 'Thêm khóa'}
         </Button>
         <div className="key-list">
           {state.keys.map((key) => (
@@ -1361,11 +1383,11 @@ function SettingsView({
               <div className="key-detail">
                 <strong>{key.label}</strong>
                 <span>
-                  {key.project || 'Chưa gắn nhóm project'} ·{' '}
+                  {key.project || 'Chưa gắn dự án'} ·{' '}
                   {key.status === 'invalid'
                     ? 'Cần kiểm tra'
                     : key.until && key.until > Date.now()
-                      ? 'Đang chờ quota'
+                      ? 'Đang chờ hạn mức'
                       : 'Đã lưu'}
                 </span>
                 {key.message && (
@@ -1396,7 +1418,7 @@ function SettingsView({
                 aria-label={`Xóa ${key.label}`}
                 disabled={!!busy || state.job?.status === 'running'}
                 onClick={() =>
-                  task('Đang xóa key…', async () => setState(await api.removeKey(key.id)))
+                  task('Đang xóa khóa…', async () => setState(await api.removeKey(key.id)))
                 }
               >
                 <Trash2 size={17} />
@@ -1407,10 +1429,10 @@ function SettingsView({
         <div className="notice warning">
           <Clock3 size={19} />
           <div>
-            <strong>Hạn mức được tính theo project</strong>
+            <strong>Hạn mức tính theo dự án Google Cloud</strong>
             <p>
-              Nhiều key cùng project dùng chung quota. Khi chạm giới hạn, ứng dụng tạm nghỉ nhóm đó
-              và kiểm tra cấu hình khác; nếu không còn cấu hình khả dụng, tiến độ được giữ lại.
+              Các khóa cùng dự án dùng chung hạn mức. Nếu hết hạn mức, FoldToQuiz giữ tiến độ để bạn
+              tiếp tục sau.
             </p>
           </div>
         </div>
@@ -1431,7 +1453,7 @@ function SettingsView({
             ))}
           </datalist>
           <span className="field-help">
-            Bấm “Kiểm tra” ở một key để lấy danh sách model. Quyền sử dụng và free tier tùy project.
+            Bấm “Kiểm tra” cạnh một khóa đã lưu để xem các model dự án có quyền dùng.
           </span>
         </label>
         <Button
@@ -1450,8 +1472,7 @@ function SettingsView({
       <div className="privacy-line">
         <ShieldCheck size={20} />
         <p>
-          Key được mã hóa bằng cơ chế bảo vệ của hệ điều hành. Key không được đưa vào bộ đề xuất ra
-          hoặc trả về giao diện sau khi lưu.
+          FoldToQuiz mã hóa khóa bằng cơ chế bảo vệ của Windows và giữ khóa ngoài các bộ đề xuất ra.
         </p>
       </div>
     </div>

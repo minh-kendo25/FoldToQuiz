@@ -1,6 +1,6 @@
 {
   "name": "foldtoquiz",
-  "version": "0.7.5",
+  "version": "0.7.6",
   "description": "Import quizzes offline with local OCR, or generate questions with your own Gemini API key.",
   "private": true,
   "type": "module",
