@@ -125,15 +125,18 @@ async function run() {
       publicKey,
     ),
   );
-  await manager.check();
+  await manager.check('startup');
   assert.equal(status(), 'current');
+  await manager.check('startup');
+  assert.equal(checks, 1);
   feed = { ...valid, files: [{ ...valid.files[0], size: 50 }] };
   await manager.check();
   assert.equal(status(), 'error');
   await manager.download();
   feed = valid;
-  await Promise.all([manager.check(), manager.check()]);
+  await Promise.all([manager.check('background'), manager.check()]);
   assert.equal(status(), 'available');
+  assert(manager.state.status === 'available' && !manager.state.startup);
   assert.equal(checks, 3);
   assert.equal(transferred, 0);
   await Promise.all([manager.download(), manager.download()]);
@@ -157,7 +160,13 @@ async function run() {
   assert.equal(status(), 'ready');
   transferred = 0;
   const fresh = client('full');
-  await fresh.check();
+  await fresh.check('startup');
+  assert.deepEqual(fresh.state, {
+    status: 'available',
+    version,
+    size: payload.length,
+    startup: true,
+  });
   await fresh.download();
   assert.equal(fresh.state.status, 'ready', JSON.stringify(fresh.state));
   assert.equal(transferred, payload.length);

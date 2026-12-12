@@ -10,7 +10,7 @@ Tiếng Việt · [English](README.en.md)
 
 ## Tải ứng dụng Windows
 
-[![Tải FoldToQuiz cho Windows](docs/download-setup.svg)](https://github.com/minh-kendo25/FoldToQuiz/releases/download/v0.8.1/FoldToQuiz-0.8.1-x64-setup.exe)
+[![Tải FoldToQuiz cho Windows](docs/download-setup.svg)](https://github.com/minh-kendo25/FoldToQuiz/releases/download/v0.8.2/FoldToQuiz-0.8.2-x64-setup.exe)
 
 **Windows 10/11 64-bit.** Tải về, mở file `.exe` và làm theo hướng dẫn cài đặt. Không cần cài Node.js.
 
@@ -21,6 +21,8 @@ Bộ cài: **Chào mừng → Giấy phép và dữ liệu → Phạm vi cài �
 **Đang dùng bản 0.7.x hoặc cũ hơn?** Lưu bài, đóng ứng dụng và cài đè bản mới nhất một lần. Bạn có thể giữ lại bộ đề, tiến độ và khóa Gemini đã lưu.
 
 Từ bản cài 0.8.0, mở **Cập nhật** ở thanh bên → **Tải bản cập nhật** → **Cài và mở lại** khi học xong. Ứng dụng tự kiểm tra GitHub Releases sau khi mở và mỗi 6 giờ. Bước này cần bản phát hành công khai và không gửi đề hay khóa Gemini. Bạn vẫn có thể học khi mất mạng. Bản portable cần tải thủ công.
+
+Từ bản cài 0.8.2, khi có phiên bản mới hơn, hộp thoại cập nhật xuất hiện một lần lúc mở thư viện. Chọn **Để sau** để tiếp tục học. Khi bạn đồng ý cài, ứng dụng đóng và bộ cài hiển thị trạng thái cho đến khi sẵn sàng mở lại FoldToQuiz. Quá trình này có thể mất vài phút.
 
 [Xem các bản phát hành và mã SHA-256](https://github.com/minh-kendo25/FoldToQuiz/releases). Nếu repo đang private, bạn cần đăng nhập GitHub bằng tài khoản có quyền truy cập để tải.
 

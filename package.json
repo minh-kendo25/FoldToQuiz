@@ -1,6 +1,6 @@
 {
   "name": "foldtoquiz",
-  "version": "0.8.1",
+  "version": "0.8.2",
   "description": "Import quizzes offline with local OCR, or generate questions with your own Gemini API key.",
   "private": true,
   "type": "module",
@@ -53,11 +53,16 @@
       {
         "from": "LICENSE",
         "to": "LICENSE.FoldToQuiz.txt"
+      },
+      {
+        "from": "node_modules",
+        "filter": ["{react,react-dom,scheduler,lucide-react}/LICENSE"],
+        "to": "licenses"
       }
     ],
     "asar": true,
     "asarUnpack": [
-      "node_modules/**",
+      "node_modules/{@napi-rs,pdfjs-dist,tesseract.js,tesseract.js-core,bmp-js,idb-keyval,is-url,node-fetch,whatwg-url,tr46,webidl-conversions,opencollective-postinstall,regenerator-runtime,wasm-feature-detect,zlibjs}/**",
       "resources/ocr/**"
     ],
     "win": {
@@ -102,11 +107,8 @@
     "adm-zip": "^0.6.1",
     "electron-updater": "6.8.12",
     "fast-xml-parser": "^5.12.1",
-    "lucide-react": "^1.88.0",
     "mammoth": "^1.13.1",
     "pdfjs-dist": "^6.5.438",
-    "react": "^19.3.1",
-    "react-dom": "^19.3.1",
     "tesseract.js": "^7.0.0",
     "zod": "^4.6.7"
   },
@@ -120,8 +122,11 @@
     "electron": "^45.6.1",
     "electron-builder": "26.18.1",
     "esbuild": "^0.28.2",
+    "lucide-react": "^1.88.0",
     "pdf-lib": "^1.17.1",
     "prettier": "^3.10.2",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
     "tsx": "^4.23.15",
     "typescript": "^7.0.2",
     "vite": "^8.4.1"

@@ -402,7 +402,7 @@
   "Tiến độ tải bản cập nhật": "Update progress",
   "Bạn có thể đóng hộp thoại này và tiếp tục học.": "You can close this window and keep studying.",
   "Đã xác minh bản": "Verified version",
-  "Hãy lưu các chỉnh sửa còn dang dở. FoldToQuiz sẽ đóng, cài bản mới rồi tự mở lại.": "Save any unfinished edits. FoldToQuiz will close, install the update and reopen.",
+  "Hãy lưu các chỉnh sửa trước khi cập nhật. FoldToQuiz sẽ đóng và tự mở lại sau khi cài xong. Quá trình này có thể mất vài phút. Vui lòng không mở thêm bộ cài.": "Save your edits first. FoldToQuiz will close and reopen automatically once installation finishes. This may take a few minutes. Please don’t run another installer.",
   "Hãy chờ thao tác đang chạy hoàn tất hoặc tạm dừng tạo đề trước khi cập nhật.": "Wait for the current task to finish or pause quiz generation before updating.",
   "Đang lưu tiến độ và chuẩn bị cài đặt…": "Saving progress and preparing to install…",
   "Thử lại": "Try again",

@@ -66,7 +66,9 @@ export class Updates {
     this.publish({ status: 'error', message });
   }
 
-  async check() {
+  async check(reason: 'startup' | 'background' | 'manual' = 'manual') {
+    // A manual check during launch takes precedence over the automatic one.
+    if (reason === 'startup' && this.state.status !== 'idle') return;
     if (!this.updater || !['idle', 'current', 'error'].includes(this.state.status)) return;
     this.publish({ status: 'checking' });
     try {
@@ -81,7 +83,12 @@ export class Updates {
         return;
       }
       this.manifest = update;
-      this.publish({ status: 'available', version: update.version, size: update.files[0].size });
+      this.publish({
+        status: 'available',
+        version: update.version,
+        size: update.files[0].size,
+        startup: reason === 'startup',
+      });
     } catch {
       this.fail(
         t(

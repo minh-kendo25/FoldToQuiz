@@ -19,7 +19,8 @@ Chạy **Windows checks and release** thủ công trên nhánh `main` khi cần 
 
 ## Cập nhật trong ứng dụng từ 0.8.0
 
-- Bản cài NSIS kiểm tra `releases/latest/download/latest.yml` trên GitHub sau khi mở 8 giây và mỗi 6 giờ. Có thể kiểm tra ngay ở **Cập nhật**. Kho riêng tư cần tải thủ công trong trình duyệt đã đăng nhập. Không nhúng token GitHub vào ứng dụng.
+- Bản cài NSIS kiểm tra `releases/latest/download/latest.yml` trên GitHub sau khi mở khoảng 1,5 giây và mỗi 6 giờ. Chỉ lần kiểm tra lúc khởi động mới tự mở hộp thoại nếu có bản mới và người dùng chưa bắt đầu thao tác khác. Có thể kiểm tra ngay ở **Cập nhật**. Kho riêng tư cần tải thủ công trong trình duyệt đã đăng nhập. Không nhúng token GitHub vào ứng dụng.
+- Bộ cài nhận `--updated /S --force-run` sẽ hiển thị cửa sổ trạng thái trong lúc thay tệp rồi mở lại ứng dụng. Kiểm thử Windows kiểm tra cửa sổ đó, số tệp cài đặt và việc mở lại app. Khi nâng cấp thư viện OCR, kiểm tra lại các phụ thuộc của worker trong `asarUnpack`.
 - Khi bạn chọn tải, ứng dụng ưu tiên dùng bộ cài cũ trong bộ nhớ đệm và các tệp `.blockmap` để tải phần thay đổi. Nếu thiếu dữ liệu hoặc máy chủ không hỗ trợ, ứng dụng có thể tải trọn bộ cài. Giữ lại tệp bản đồ ở cả các bản phát hành cũ.
 - Ứng dụng kiểm tra chữ ký Ed25519 của thông tin phiên bản, đường dẫn, kích thước và SHA-512. Ứng dụng đối chiếu bộ cài khi tải xong và ngay trước khi cài. Chỉ **Cài và mở lại** mới bắt đầu nâng cấp. Hãy lưu chỉnh sửa và đợi quá trình đọc tài liệu hoặc tạo đề hoàn tất trước khi cài.
 - Chạy `npm run test:updates` trên Windows để thử bằng máy chủ cục bộ và khóa tạm. Bài thử dùng tệp giả, kiểm tra tải vi sai, tải toàn bộ, chữ ký sai, bộ cài bị sửa và bước lưu tiến độ.

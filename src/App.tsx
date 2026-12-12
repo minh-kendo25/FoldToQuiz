@@ -168,6 +168,19 @@ export default function App() {
   const [filter, setFilter] = useState('all');
   const [deleteId, setDeleteId] = useState<string | null>(null);
   const alive = useRef(true);
+  const startupNoticeHandled = useRef(false);
+  useEffect(() => {
+    if (
+      !state ||
+      startupNoticeHandled.current ||
+      updateState.status !== 'available' ||
+      !updateState.startup
+    )
+      return;
+    startupNoticeHandled.current = true;
+    // If the user already started a task, leave the update in the sidebar.
+    if (view === 'library' && !deleteId && !busy && !query && !updatesOpen) setUpdatesOpen(true);
+  }, [state, updateState, view, deleteId, busy, query, updatesOpen]);
   useEffect(() => {
     alive.current = true;
     if (!api) {

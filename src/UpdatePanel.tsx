@@ -77,7 +77,7 @@ export function UpdatePanel({ update, blocked, close, run }: PanelProps) {
               {blocked
                 ? t('Hãy chờ thao tác đang chạy hoàn tất hoặc tạm dừng tạo đề trước khi cập nhật.')
                 : t(
-                    'Hãy lưu các chỉnh sửa còn dang dở. FoldToQuiz sẽ đóng, cài bản mới rồi tự mở lại.',
+                    'Hãy lưu các chỉnh sửa trước khi cập nhật. FoldToQuiz sẽ đóng và tự mở lại sau khi cài xong. Quá trình này có thể mất vài phút. Vui lòng không mở thêm bộ cài.',
                   )}
             </p>
           </>
@@ -90,7 +90,7 @@ export function UpdatePanel({ update, blocked, close, run }: PanelProps) {
       </div>
       {status !== 'installing' && (
         <div className="modal-actions">
-          {['current', 'error', 'manual', 'available'].includes(status) && (
+          {['current', 'error', 'manual'].includes(status) && (
             <Button variant="ghost" onClick={() => run(api.openLatestRelease)}>
               GitHub <ArrowUpRight size={15} />
             </Button>
@@ -101,7 +101,14 @@ export function UpdatePanel({ update, blocked, close, run }: PanelProps) {
             </Button>
           )}
           {status === 'available' && (
-            <Button onClick={() => run(api.downloadUpdate)}>{t('Tải bản cập nhật')}</Button>
+            <>
+              <Button variant="secondary" onClick={close}>
+                {t('Để sau')}
+              </Button>
+              <Button onClick={() => run(api.downloadUpdate)}>
+                <Download size={16} /> {t('Tải bản cập nhật')}
+              </Button>
+            </>
           )}
           {status === 'ready' && (
             <>

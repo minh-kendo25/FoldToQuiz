@@ -194,7 +194,7 @@ export type Progress = { jobId: string; completed: number; total: number; messag
 export type UpdateState =
   | { status: 'manual' | 'idle' | 'checking' | 'current' }
   | { status: 'error'; message: string }
-  | { status: 'available'; version: string; size: number }
+  | { status: 'available'; version: string; size: number; startup?: boolean }
   | { status: 'downloading'; version: string; percent: number }
   | { status: 'ready' | 'installing'; version: string };
 

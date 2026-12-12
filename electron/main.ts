@@ -579,9 +579,8 @@ app.whenReady().then(async () => {
       await window.loadURL('http://127.0.0.1:5173');
     else await window.loadFile(path.join(here, '../dist/index.html'));
     if (updater && !process.env.NOTE2QUIZ_TEST_PROFILE) {
-      const check = () => void updates.check();
-      const firstCheck = setTimeout(check, 8000);
-      const laterChecks = setInterval(check, 6 * 60 * 60 * 1000);
+      const firstCheck = setTimeout(() => void updates.check('startup'), 1500);
+      const laterChecks = setInterval(() => void updates.check('background'), 6 * 60 * 60 * 1000);
       window.once('closed', () => {
         clearTimeout(firstCheck);
         clearInterval(laterChecks);

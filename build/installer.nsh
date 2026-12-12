@@ -57,6 +57,13 @@
 !macroend
 
 !macro customInit
+  ; The updater closes Electron. Keep a visible status window through the
+  ; old-version removal, extraction and shortcut registration.
+  ${If} ${Silent}
+  ${AndIf} ${isUpdated}
+  ${AndIf} ${isForceRun}
+    Banner::show /set 76 "FoldToQuiz ${VERSION}" "Đang cập nhật… / Updating…"
+  ${EndIf}
   StrCpy $N2QOptionsVisited 0
   StrCpy $N2QDesktopState ${BST_CHECKED}
   StrCpy $N2QStartMenuState ${BST_CHECKED}
@@ -118,6 +125,11 @@
 !macroend
 
 !macro customInstall
+  ${If} ${Silent}
+  ${AndIf} ${isUpdated}
+  ${AndIf} ${isForceRun}
+    Banner::destroy
+  ${EndIf}
   ; Only apply choices made interactively; silent upgrades keep standard behavior.
   ${If} $N2QOptionsVisited == 1
     ${If} $N2QDesktopState != ${BST_CHECKED}

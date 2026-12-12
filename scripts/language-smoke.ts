@@ -28,7 +28,25 @@ let app = await launch();
 try {
   let page = await app.firstWindow();
   const button = (name: string) => page.getByRole('button', { name, exact: true });
+  const sendUpdate = (startup: boolean) =>
+    app.evaluate(({ BrowserWindow }, startup) => {
+      BrowserWindow.getAllWindows()[0].webContents.send('update:changed', {
+        status: 'available',
+        version: '9.9.9',
+        size: 120000000,
+        startup,
+      });
+    }, startup);
   await expect(button('Tiếng Việt')).toHaveAttribute('aria-pressed', 'true');
+  await sendUpdate(true);
+  const prompt = page.getByRole('dialog', { name: 'Cập nhật FoldToQuiz' });
+  await expect(prompt).toContainText('Có bản mới 9.9.9');
+  await button('Để sau').click();
+  await sendUpdate(true);
+  await expect(prompt).toBeHidden();
+  await button('Cập nhật FoldToQuiz').click();
+  await expect(button('Tải bản cập nhật')).toBeVisible();
+  await page.keyboard.press('Escape');
   await button('English').click();
   await expect(page.locator('html')).toHaveAttribute('lang', 'en');
   await expect(page.getByRole('heading', { name: 'My quizzes' })).toBeVisible();
@@ -46,6 +64,9 @@ try {
   app = await launch();
   page = await app.firstWindow();
   await expect(button('English')).toHaveAttribute('aria-pressed', 'true');
+  await sendUpdate(false);
+  await expect(button('Update FoldToQuiz')).toContainText('Update available');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
   await button('Try a sample quiz').click();
   await expect(
     page.getByRole('heading', { name: 'Getting started with FoldToQuiz' }),
@@ -53,6 +74,8 @@ try {
   await button('Start practice').click();
   const answers = page.locator('.answer-option');
   await expect(answers).toHaveCount(4);
+  await sendUpdate(true);
+  await expect(page.getByRole('dialog')).toHaveCount(0);
   const original = await answers.allTextContents();
   await button('Tiếng Việt').click();
   await expect(button('Câu tiếp')).toBeVisible();
