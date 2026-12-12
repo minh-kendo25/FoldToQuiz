@@ -10,11 +10,11 @@ An open-source Windows desktop app that turns existing exams into interactive qu
 
 Starting in version 0.7.4, Note2Quiz is called **FoldToQuiz**. Install the update over the previous version to keep your quiz library and study progress.
 
-**[Download FoldToQuiz for Windows](https://github.com/minh-kendo25/FoldToQuiz/releases/download/v0.7.6/FoldToQuiz-0.7.6-x64-setup.exe)**
+**[Download FoldToQuiz for Windows](https://github.com/minh-kendo25/FoldToQuiz/releases/download/v0.8.0/FoldToQuiz-0.8.0-x64-setup.exe)**
 
 Windows 10/11 x64. Download the `.exe`, open it and follow the setup wizard. No Node.js installation is needed. See [all releases and SHA-256 checksums](https://github.com/minh-kendo25/FoldToQuiz/releases). Private repository downloads require signing in with an account that has access.
 
-Version 0.7.2 makes study actions easier to spot and adds a confirmation dialog before sending a document to Gemini. While Gemini is working, light streams converge above the generation progress. Standard uninstall preserves local study data.
+**Upgrading from 0.7.x or earlier?** Save your work, close the app and run the 0.8.0 installer once. Future updates are available under **Cập nhật** → **Tải bản cập nhật** → **Cài và mở lại**. The installed app checks public GitHub Releases at startup and every six hours without sending study materials or Gemini keys. You decide when to download and restart. Studying works offline. Portable builds require manual downloads.
 
 Open **Hướng dẫn** (Help) in the sidebar for animated walkthroughs of quiz import, study, and Gemini setup. To use Gemini, add your API key in **Cài đặt Gemini** (Gemini Settings). Windows builds are unsigned. Automated Gemini tests use simulated responses.
 
@@ -98,7 +98,7 @@ See Google's [rate limits](https://ai.google.dev/gemini-api/docs/rate-limits). F
 - Raster previews and PDF caption regions are preserved; full Office formatting and vector artwork are not reconstructed. Previews are resized and limited to 20 MB per source document, with a warning when the limit is reached. Color/underlining alone is not interpreted as correctness. OCR may still misread text, diagrams and formulas.
 - Source matching checks whether a quoted passage exists, **not whether an AI-generated answer is factually correct**. Review answers against the original document.
 - Small quizzes sample evenly spaced portions when the document has more chunks than requested questions. Complete topic coverage is not guaranteed.
-- No cloud sync, accounts, exam countdown, or automatic updates yet.
+- No cloud sync, accounts or exam countdown yet.
 
 ## Contributing
 

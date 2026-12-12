@@ -192,6 +192,47 @@ summary::-webkit-details-marker {
   margin-top: auto;
   padding-top: 24px;
 }
+.update-button.update-highlight {
+  color: #2448bc;
+  background: #eaf0ff;
+  font-weight: 650;
+  position: relative;
+}
+.update-highlight::after {
+  content: '';
+  position: absolute;
+  top: 8px;
+  right: 7px;
+  width: 7px;
+  height: 7px;
+  background: var(--accent);
+  border-radius: 50%;
+}
+.modal .update-version {
+  color: var(--muted);
+  font-size: 13px;
+}
+.update-info {
+  margin-top: 18px;
+  padding: 16px;
+  background: #f4f7ff;
+  border-radius: 9px;
+}
+.update-info > span {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--accent-dark);
+  font-weight: 600;
+}
+.update-info progress {
+  width: 100%;
+  accent-color: var(--accent);
+  margin-top: 10px;
+}
+.modal .update-info p:first-child {
+  margin-top: 0;
+}
 .status-dot {
   display: inline-block;
   width: 6px;

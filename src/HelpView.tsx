@@ -201,7 +201,7 @@ export function HelpView({
       <footer className="guide-version">
         <span>FoldToQuiz {version}</span>
         <Button variant="ghost" onClick={onRelease}>
-          Xem bản mới trên GitHub <ArrowUpRight size={15} />
+          Kiểm tra cập nhật <ArrowRight size={15} />
         </Button>
       </footer>
     </div>

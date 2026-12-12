@@ -23,6 +23,7 @@ import {
   Pause,
   Play,
   Plus,
+  RefreshCw,
   Search,
   Settings2,
   ShieldCheck,
@@ -44,12 +45,14 @@ import type {
   StudySession,
   OfflineQuestion,
   OfflineImport,
+  UpdateState,
 } from '../shared/model';
 import { QuestionEditor } from './QuestionEditor';
 import { Button } from './ui';
 import { OfflineReview } from './OfflineReview';
 import { AiActivity } from './AiActivity';
 import { HelpView, type GuideTopic } from './HelpView';
+import { UpdatePanel } from './UpdatePanel';
 import { AssetContext, SourceImages, QuestionImage } from './SourceMedia';
 import { correctAnswers, isCorrect, multiple, selection, type Selection } from '../shared/answers';
 import { MAX_KEY_INPUT, MAX_KEYS, parseApiKeys } from '../shared/api-keys';
@@ -146,6 +149,8 @@ export default function App() {
   const [state, setState] = useState<AppState | null>(null);
   const [view, setView] = useState<View>('library');
   const [guideTopic, setGuideTopic] = useState<GuideTopic>('study');
+  const [updateState, setUpdateState] = useState<UpdateState>({ status: 'manual' });
+  const [updatesOpen, setUpdatesOpen] = useState(false);
   const [selected, setSelected] = useState<string | null>(null);
   const [document, setDocument] = useState<DocumentData | null>(null);
   const [busy, setBusy] = useState('');
@@ -174,9 +179,15 @@ export default function App() {
         .catch(() => {});
     });
     const offRead = api.onDocumentProgress(setReadProgress);
+    const offUpdates = api.onUpdate(setUpdateState);
+    api
+      .updateState()
+      .then(setUpdateState)
+      .catch(() => {});
     return () => {
       alive.current = false;
       offRead();
+      offUpdates();
       off();
     };
   }, []);
@@ -199,6 +210,13 @@ export default function App() {
   }
   function inform(text: string) {
     setToast({ text, error: false });
+  }
+  function runUpdate(action: () => Promise<void>) {
+    void action().catch((e) => setToast({ text: cleanError(e), error: true }));
+  }
+  function openUpdates() {
+    setUpdatesOpen(true);
+    if (['idle', 'current', 'error'].includes(updateState.status)) runUpdate(api.checkUpdate);
   }
   async function update(deck: Deck) {
     const s = await api.saveDeck(deck);
@@ -257,6 +275,15 @@ export default function App() {
         (filter !== 'progress' || (!!d.session && !d.session.submitted)),
     ) ?? [];
   const running = state?.job?.status === 'running';
+  const hasUpdate = updateState.status === 'available' || updateState.status === 'ready';
+  const updateLabel =
+    updateState.status === 'available'
+      ? 'Có bản mới'
+      : updateState.status === 'ready'
+        ? 'Cài và mở lại'
+        : updateState.status === 'downloading'
+          ? `Đang tải ${updateState.percent}%`
+          : 'Cập nhật';
   return (
     <AssetContext.Provider value={{ ...document?.assets, ...active?.assets }}>
       <div className="app-shell" aria-busy={!!busy}>
@@ -291,6 +318,15 @@ export default function App() {
             </button>
           </nav>
           <div className="sidebar-bottom">
+            <button
+              className={`nav-item update-button ${hasUpdate ? 'update-highlight' : ''}`}
+              title={updateLabel}
+              aria-label="Cập nhật FoldToQuiz"
+              onClick={openUpdates}
+            >
+              <RefreshCw size={18} className={updateState.status === 'downloading' ? 'spin' : ''} />
+              {updateLabel}
+            </button>
             <button
               className={`nav-item ${view === 'settings' ? 'active' : ''}`}
               aria-label="Cài đặt Gemini"
@@ -530,7 +566,7 @@ export default function App() {
                 onSettings={() => setView('settings')}
                 onStudio={() => task('Đang mở Google AI Studio…', () => api.openAiStudio())}
                 onQuota={() => task('Đang mở trang hạn mức…', () => api.openGeminiQuota())}
-                onRelease={() => task('Đang mở bản phát hành…', () => api.openLatestRelease())}
+                onRelease={openUpdates}
               />
             )}
             {state && (
@@ -584,6 +620,21 @@ export default function App() {
             )}
           </main>
         </div>
+        {updatesOpen && (
+          <Modal
+            title="Cập nhật FoldToQuiz"
+            onClose={() => {
+              if (updateState.status !== 'installing') setUpdatesOpen(false);
+            }}
+          >
+            <UpdatePanel
+              update={updateState}
+              blocked={!!busy || running}
+              run={runUpdate}
+              close={() => setUpdatesOpen(false)}
+            />
+          </Modal>
+        )}
         {busy && (
           <div className="busy-indicator" role="status">
             <LoaderCircle size={16} className="spin" />

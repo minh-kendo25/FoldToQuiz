@@ -188,11 +188,23 @@ export type Job = {
 };
 export type AppState = { decks: Deck[]; settings: Settings; keys: KeyInfo[]; job: Job | null };
 export type Progress = { jobId: string; completed: number; total: number; message: string };
+export type UpdateState =
+  | { status: 'manual' | 'idle' | 'checking' | 'current' }
+  | { status: 'error'; message: string }
+  | { status: 'available'; version: string; size: number }
+  | { status: 'downloading'; version: string; percent: number }
+  | { status: 'ready' | 'installing'; version: string };
+
 export interface DesktopAPI {
   asset(id: string): Promise<string | null>;
   openAiStudio(): Promise<void>;
   openGeminiQuota(): Promise<void>;
   openLatestRelease(): Promise<void>;
+  updateState(): Promise<UpdateState>;
+  onUpdate(listener: (state: UpdateState) => void): () => void;
+  checkUpdate(): Promise<void>;
+  downloadUpdate(): Promise<void>;
+  installUpdate(): Promise<void>;
   pasteApiKeys(): Promise<string>;
   state(): Promise<AppState>;
   chooseDocument(): Promise<DocumentData | null>;

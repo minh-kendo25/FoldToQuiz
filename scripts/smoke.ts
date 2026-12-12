@@ -5,6 +5,7 @@ import {
   type Page,
 } from '@playwright/test';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { PDFDocument, StandardFonts } from 'pdf-lib';
@@ -52,6 +53,20 @@ async function chooseFile(filePath: string) {
 }
 try {
   await launch();
+  const installed =
+    process.env.NOTE2QUIZ_EXECUTABLE &&
+    existsSync(
+      path.join(path.dirname(process.env.NOTE2QUIZ_EXECUTABLE), 'Uninstall Note2Quiz.exe'),
+    );
+  const updateMode = await page.evaluate(async () => (await window.note2quiz.updateState()).status);
+  expect(updateMode).toBe(installed ? 'idle' : 'manual');
+  if (!installed) {
+    await page.getByRole('button', { name: 'Cập nhật FoldToQuiz', exact: true }).click();
+    await expect(page.getByText(/Phiên bản đang dùng/)).toBeVisible();
+    await expect(page.getByText(/Với bản portable/)).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.getByText(/Phiên bản đang dùng/)).toBeHidden();
+  }
   await page.screenshot({ path: path.join(screenshots, '01-library-empty.png'), fullPage: true });
   await page.getByRole('button', { name: 'Xem hướng dẫn' }).click();
   await expect(helpHeading()).toBeFocused();

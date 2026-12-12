@@ -30,12 +30,13 @@ $dataFolder = Join-Path $env:APPDATA 'Note2Quiz'
 New-Item -ItemType Directory -Force -Path $dataFolder | Out-Null
 $sentinel = Join-Path $dataFolder 'installer-preserve-check.txt'
 'Keep local quiz data' | Set-Content -LiteralPath $sentinel
-function Invoke-TestInstaller([string]$file) {
-  $process = Start-Process -FilePath $file -ArgumentList @('/S', '/currentuser', '--no-desktop-shortcut', "/D=$installTarget") -WindowStyle Hidden -PassThru -Wait
+function Invoke-TestInstaller([string]$file, [switch]$Update) {
+  $arguments = if ($Update) { @('--updated', '/S') } else { @('/S', '/currentuser', '--no-desktop-shortcut', "/D=$installTarget") }
+  $process = Start-Process -FilePath $file -ArgumentList $arguments -WindowStyle Hidden -PassThru -Wait
   if ($process.ExitCode -ne 0) { throw "Installer exited with $($process.ExitCode)." }
 }
-function Install-FoldToQuiz {
-  Invoke-TestInstaller $installer
+function Install-FoldToQuiz([switch]$Update) {
+  Invoke-TestInstaller $installer -Update:$Update
   $registered = Get-FoldToQuizRegistration
   if ($registered.Count -ne 1 -or $registered[0].DisplayName -ne 'FoldToQuiz' -or $registered[0].Publisher -ne 'minh-kendo25' -or $registered[0].DisplayVersion -ne $version) {
     throw 'Windows installation metadata mismatch.'
@@ -75,6 +76,12 @@ if ($version -eq '0.7.4') {
 }
 Install-FoldToQuiz
 'PASS: installed to a path with spaces, registered publisher/version, respected desktop flag.'
+$feed = Get-Content -Raw -LiteralPath (Join-Path $installTarget 'resources/app-update.yml')
+if (!$feed.Contains('https://github.com/minh-kendo25/FoldToQuiz/releases/latest/download/') -or
+    !$feed.Contains('useMultipleRangeRequest: false') -or
+    $feed -notmatch 'updaterCacheDirName: ([\w.-]+)') { throw 'Installed update feed missing.' }
+$cached = Join-Path $env:LOCALAPPDATA "$($Matches[1])/installer.exe"
+if ((Get-FileHash -LiteralPath $cached).Hash -ne (Get-FileHash -LiteralPath $installer).Hash) { throw 'Differential update cache mismatch.' }
 if ($version -eq '0.7.4') {
   & npx tsx scripts/rename-smoke.ts verify $installedExe
   if ($LASTEXITCODE -ne 0) { throw 'Legacy app profile failed to reopen.' }
@@ -87,8 +94,8 @@ try {
 } finally {
   $env:NOTE2QUIZ_EXECUTABLE = $previousExecutable
 }
-Install-FoldToQuiz
-'PASS: reinstall/upgrade retains local app data.'
+Install-FoldToQuiz -Update
+'PASS: silent update retains install directory, shortcuts and local app data.'
 $uninstaller = Join-Path $installTarget 'Uninstall Note2Quiz.exe'
 $process = Start-Process -FilePath $uninstaller -ArgumentList @('/S', '/currentuser') -WindowStyle Hidden -PassThru -Wait
 if ($process.ExitCode -ne 0) { throw "Uninstaller exited with $($process.ExitCode)." }

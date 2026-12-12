@@ -1,10 +1,19 @@
 import { contextBridge, ipcRenderer, webUtils } from 'electron';
-import type { DesktopAPI, Progress } from '../shared/model.js';
+import type { DesktopAPI, Progress, UpdateState } from '../shared/model.js';
 const api: DesktopAPI = {
   asset: (id) => ipcRenderer.invoke('asset:get', id),
   openAiStudio: () => ipcRenderer.invoke('settings:ai-studio'),
   openGeminiQuota: () => ipcRenderer.invoke('settings:gemini-quota'),
   openLatestRelease: () => ipcRenderer.invoke('app:latest-release'),
+  updateState: () => ipcRenderer.invoke('update:state'),
+  onUpdate: (listener) => {
+    const handler = (_event: unknown, state: UpdateState) => listener(state);
+    ipcRenderer.on('update:changed', handler);
+    return () => ipcRenderer.removeListener('update:changed', handler);
+  },
+  checkUpdate: () => ipcRenderer.invoke('update:check'),
+  downloadUpdate: () => ipcRenderer.invoke('update:download'),
+  installUpdate: () => ipcRenderer.invoke('update:install'),
   pasteApiKeys: () => ipcRenderer.invoke('keys:paste'),
   state: () => ipcRenderer.invoke('state'),
   chooseDocument: () => ipcRenderer.invoke('document:choose'),

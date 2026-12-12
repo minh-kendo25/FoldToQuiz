@@ -39,6 +39,7 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run test:e2e
+      - run: npm run test:updates
       - run: npm run dist
       - name: Test install, upgrade and uninstall
         shell: pwsh
@@ -59,6 +60,11 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Packaged UI check failed' }
           npx tsx scripts/ai-smoke.ts
           if ($LASTEXITCODE -ne 0) { throw 'Packaged AI fallback check failed' }
+      - name: Sign update manifest for Windows
+        if: inputs.draft_release
+        env:
+          FOLDTOQUIZ_UPDATE_KEY: ${{ secrets.FOLDTOQUIZ_UPDATE_KEY }}
+        run: node --import tsx scripts/sign-update.ts
       - name: Create draft release from tested executables
         if: inputs.draft_release
         shell: pwsh
@@ -68,14 +74,17 @@ jobs:
         run: |
           $ErrorActionPreference = 'Stop'
           $version = $env:RELEASE_VERSION
-          $names = @("FoldToQuiz-$version-x64-portable.exe", "FoldToQuiz-$version-x64-setup.exe")
+          $setup = "FoldToQuiz-$version-x64-setup.exe"
+          $names = @("FoldToQuiz-$version-x64-portable.exe", $setup, "$setup.blockmap", "latest.yml")
           if (@(Get-ChildItem -LiteralPath release -Filter '*.exe').Count -ne 2) { throw 'Unexpected build files.' }
           $checksums = foreach ($name in $names) {
             $file = Get-Item -LiteralPath (Join-Path release $name)
-            if ($file.Length -lt 1MB -or $file.VersionInfo.ProductVersion -ne $version) { throw "Invalid executable: $name" }
+            if ($file.Length -eq 0) { throw "Empty release asset: $name" }
+            if ($name.EndsWith('.exe') -and ($file.Length -lt 1MB -or $file.VersionInfo.ProductVersion -ne $version)) { throw "Invalid executable: $name" }
             $hash = (Get-FileHash -LiteralPath $file.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
             "$hash  $name"
           }
           $checksums | Set-Content -Encoding ascii -LiteralPath release/SHA256SUMS.txt
-          gh release create "v$version" --repo $env:GITHUB_REPOSITORY --target $env:GITHUB_SHA --title "FoldToQuiz $version" --notes-file "docs/releases/$version.md" --draft "release/$($names[0])" "release/$($names[1])" release/SHA256SUMS.txt
+          $assets = $names | ForEach-Object { Join-Path release $_ }
+          gh release create "v$version" --repo $env:GITHUB_REPOSITORY --target $env:GITHUB_SHA --title "FoldToQuiz $version" --notes-file "docs/releases/$version.md" --draft @assets release/SHA256SUMS.txt
           if ($LASTEXITCODE -ne 0) { throw 'Draft release upload failed.' }

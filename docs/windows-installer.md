@@ -17,6 +17,17 @@ Gỡ cài thông thường chỉ gỡ ứng dụng/shortcut, giữ dữ liệu �
 
 Chạy **Windows checks and release** thủ công trên nhánh `main` khi cần kiểm thử bản đóng gói. Workflow chạy `scripts/installer-smoke.ps1` trên runner Windows riêng để cài vào đường dẫn có dấu cách, kiểm tra phiên bản, tác giả và shortcut, mở app đã cài, cài lại rồi gỡ để kiểm tra dữ liệu còn giữ. Có thể chạy `npm test` và `npm run test:e2e` trên máy khi sửa mã.
 
-Để phát hành, cập nhật phiên bản và ghi chú, rồi bật `draft_release` khi chạy workflow. Sau khi toàn bộ bước kiểm thử đạt, workflow đưa hai file `.exe` và `SHA256SUMS.txt` từ runner thẳng vào bản phát hành nháp. Kiểm tra nội dung bản nháp trước khi công bố. Mỗi lần chạy chỉ build một lần và dùng GitHub Releases để lưu file tải xuống.
+## Cập nhật trong ứng dụng từ 0.8.0
+
+- Bản cài NSIS kiểm tra `releases/latest/download/latest.yml` trên GitHub sau khi mở 8 giây và mỗi 6 giờ. Có thể kiểm tra ngay ở **Cập nhật**. Kho riêng tư cần tải thủ công trong trình duyệt đã đăng nhập. Không nhúng token GitHub vào ứng dụng.
+- Khi bạn chọn tải, ứng dụng ưu tiên dùng bộ cài cũ trong bộ nhớ đệm và các tệp `.blockmap` để tải phần thay đổi. Nếu thiếu dữ liệu hoặc máy chủ không hỗ trợ, ứng dụng có thể tải trọn bộ cài. Giữ lại tệp bản đồ ở cả các bản phát hành cũ.
+- Ứng dụng kiểm tra chữ ký Ed25519 của thông tin phiên bản, đường dẫn, kích thước và SHA-512. Ứng dụng đối chiếu bộ cài khi tải xong và ngay trước khi cài. Chỉ **Cài và mở lại** mới bắt đầu nâng cấp. Hãy lưu chỉnh sửa và đợi quá trình đọc tài liệu hoặc tạo đề hoàn tất trước khi cài.
+- Chạy `npm run test:updates` trên Windows để thử bằng máy chủ cục bộ và khóa tạm. Bài thử dùng tệp giả, kiểm tra tải vi sai, tải toàn bộ, chữ ký sai, bộ cài bị sửa và bước lưu tiến độ.
+
+## Phát hành
+
+1. Dùng cùng khóa ký cho các phiên bản. GitHub Actions secret `FOLDTOQUIZ_UPDATE_KEY` chứa khóa riêng Ed25519 dạng PKCS#8 DER mã hóa base64. Kho mã nguồn chỉ chứa khóa công khai trong `electron/update-public-key.json`. Giữ bản sao khóa riêng được bảo vệ ở ngoài kho. Thay khóa đột ngột sẽ khiến các bản cũ từ chối cập nhật.
+2. Cập nhật phiên bản và ghi chú trong `docs/releases`, rồi bật `draft_release` khi chạy workflow. Sau kiểm thử, bước ký kiểm tra cặp khóa và tạo `latest.yml` chỉ cho bộ cài Windows x64. Workflow đưa hai tệp `.exe`, `.exe.blockmap` của bộ cài, `latest.yml` và `SHA256SUMS.txt` vào cùng một bản nháp.
+3. Kiểm tra tệp và phiên bản trước khi công bố dưới dạng bản ổn định mới nhất. Giữ nguyên tên tệp và tag `vX.Y.Z`. Khi kho công khai, kiểm tra cập nhật từ bản đã cài trước đó. Không phát hành tệp `latest.yml` chưa ký do lệnh đóng gói cục bộ sinh ra.
 
 Các trường CompanyName/Publisher mô tả tác giả. Hiện không có chứng thư ký mã được cấu hình: cả app và bộ cài còn unsigned. Không tạo chứng thư tự ký hoặc tìm cách bỏ qua SmartScreen. Muốn xác minh nhà phát hành cần cấu hình dịch vụ/chứng thư ký mã được Windows tin cậy.

@@ -2,6 +2,7 @@ import { aiSources } from '../shared/request-plan.js';
 import { app, BrowserWindow, dialog, ipcMain, Menu, safeStorage, shell, clipboard } from 'electron';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { existsSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
 import { readFile, writeFile, stat } from 'node:fs/promises';
 import { z } from 'zod';
@@ -20,6 +21,8 @@ import { allocateChunks, demoDeck, splitSources, validateGenerated } from './qui
 import { MAX_KEY_INPUT, prepareKeyImport } from '../shared/api-keys.js';
 import { extractOffline } from './offline-quiz.js';
 import { MediaStore } from './media.js';
+import { Updates } from './updates.js';
+import { publicKey } from './update-public-key.json';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 // An explicit data directory also allows packaged desktop tests to stay isolated.
@@ -193,7 +196,7 @@ function launchJob() {
     );
   });
 }
-function register() {
+function register(updates: Updates) {
   function handle(channel: string, handler: (arg: any) => unknown) {
     ipcMain.handle(channel, async (event, arg) => {
       if (
@@ -201,10 +204,20 @@ function register() {
         event.senderFrame !== window.webContents.mainFrame
       )
         throw new Error('Yêu cầu không hợp lệ.');
+      if (updates.state.status === 'installing' && channel !== 'update:state')
+        throw new Error('Đang cài bản cập nhật.');
       return handler(arg);
     });
   }
   handle('state', () => store.state());
+  handle('update:state', () => updates.state);
+  handle('update:check', () => updates.check());
+  handle('update:download', () => updates.download());
+  handle('update:install', () => {
+    if (activeRun || documentController)
+      throw new Error('Hãy đợi đọc xong tài liệu hoặc tạm dừng tạo đề trước khi cập nhật.');
+    return updates.install(() => store.save());
+  });
   handle('asset:get', async (input) => {
     const id = z
       .string()
@@ -520,11 +533,33 @@ app.whenReady().then(async () => {
     window.webContents.session.setPermissionRequestHandler((_wc, _permission, callback) =>
       callback(false),
     );
-    register();
+    const installed =
+      app.isPackaged &&
+      process.platform === 'win32' &&
+      !process.env.PORTABLE_EXECUTABLE_FILE &&
+      existsSync(path.join(path.dirname(process.execPath), 'Uninstall Note2Quiz.exe'));
+    const updater = installed
+      ? await import('electron-updater')
+          .then(({ default: lib }) => lib.autoUpdater)
+          .catch(() => null)
+      : null;
+    const updates = new Updates(updater, publicKey, (state) => {
+      if (!window.isDestroyed()) window.webContents.send('update:changed', state);
+    });
+    register(updates);
     window.once('ready-to-show', () => window.show());
     if (!app.isPackaged && process.env.VITE_DEV_SERVER_URL)
       await window.loadURL('http://127.0.0.1:5173');
     else await window.loadFile(path.join(here, '../dist/index.html'));
+    if (updater && !process.env.NOTE2QUIZ_TEST_PROFILE) {
+      const check = () => void updates.check();
+      const firstCheck = setTimeout(check, 8000);
+      const laterChecks = setInterval(check, 6 * 60 * 60 * 1000);
+      window.once('closed', () => {
+        clearTimeout(firstCheck);
+        clearInterval(laterChecks);
+      });
+    }
   } catch (error) {
     console.error('Startup failed:', error);
     dialog.showErrorBox(
